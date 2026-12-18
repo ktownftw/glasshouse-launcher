@@ -111,7 +111,7 @@ html, body {
 .cell.focus .cap { color: #fff; }
 
 /* ---------- Home Assistant: runde Schalter ---------- */
-.ctl { display: inline-block; vertical-align: top; width: 14vh; margin-right: 1.4vh; text-align: center; white-space: normal; }
+.ctl { display: inline-block; vertical-align: top; width: 16vh; margin-right: 1.4vh; text-align: center; white-space: normal; }
 .knob {
   position: relative; width: 10vh; height: 10vh; margin: 0 auto; border-radius: 50%;
   background: linear-gradient(160deg, var(--glass-hi) 0%, rgba(255,255,255,0.02) 70%), var(--glass);
@@ -127,8 +127,8 @@ html, body {
 .knob .ring .val { stroke: rgba(255,255,255,0.78); }
 .ctl.on .knob { background: var(--knob, var(--accent)); color: #0b1020; box-shadow: 0 0.8vh 2.4vh rgba(0,0,0,0.35); }
 .ctl .name {
-  margin-top: 1.4vh; font-size: 1.85vh; line-height: 2.3vh; height: 2.3vh; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-top: 1.4vh; font-size: 1.85vh; line-height: 2.3vh; max-height: 4.6vh; color: var(--text);
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .ctl .state {
   font-size: 1.6vh; line-height: 2vh; height: 2vh; color: var(--muted);

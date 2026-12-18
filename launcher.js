@@ -81,6 +81,7 @@
     script: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.6v6.8l5.4-3.4z"/>',
     button: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
     camera: '<rect x="2.5" y="6.5" width="13.5" height="11" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/>',
+    cast: '<path d="M3 16.5a4.5 4.5 0 0 1 4.5 4.5M3 12.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M3 8.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 20.5h.01"/>',
     door: '<path d="M6 21V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5v16"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r=".9"/>'
   };
 
@@ -269,12 +270,14 @@
     }, opener('app', a.id));
   }
 
+  const INPUT_ICON = { airplay: 'cast', allinputs: 'apps' };
+
   function inputCell(i) {
     return cell('input:' + i.id, i.title, (tile) => {
-      tile.innerHTML = icon(i.tuner ? 'tuner' : 'hdmi');
-      if (!i.tuner && i.port !== undefined && i.port !== null) {
-        badge(tile, typeof i.port === 'number' ? 'HDMI ' + i.port : String(i.port));
-      }
+      // Port 0 heißt: kein HDMI-Anschluss (AirPlay, „Alle Eingänge“ usw.).
+      const hdmi = typeof i.port === 'number' && i.port > 0;
+      tile.innerHTML = icon(i.tuner ? 'tuner' : hdmi ? 'hdmi' : (INPUT_ICON[i.id] || 'apps'));
+      if (hdmi) badge(tile, 'HDMI ' + i.port);
     }, opener('input', i.id), i.unused ? 'dim' : '');
   }
 
@@ -318,7 +321,7 @@
     el.appendChild(name);
     const state = document.createElement('div');
     state.className = 'state';
-    state.textContent = e.error ? 'Nicht erreichbar' : (e.valueText || e.state || '');
+    state.textContent = e.error ? 'Nicht erreichbar' : deState(e.valueText || e.state || '');
     el.appendChild(state);
     return {
       key: 'ha:' + e.id,
@@ -340,6 +343,21 @@
         });
       }
     };
+  }
+
+  // Glasshouse liefert Zustände in der Sprache seines Dashboards; Englisches eindeutschen.
+  const DE_STATE = {
+    'on': 'An', 'off': 'Aus', 'open': 'Offen', 'opening': 'Öffnet', 'closed': 'Geschlossen', 'closing': 'Schließt',
+    'locked': 'Verriegelt', 'unlocked': 'Entriegelt', 'activate': 'Aktivieren', 'run': 'Ausführen',
+    'press': 'Drücken', 'unavailable': 'Nicht verfügbar', 'unknown': 'Unbekannt', 'heating': 'Heizt',
+    'cooling': 'Kühlt', 'idle': 'Bereit', 'playing': 'Spielt', 'paused': 'Pausiert', 'drying': 'Trocknet',
+    'watch live': 'Live ansehen', 'view': 'Ansehen', 'home': 'Zuhause', 'away': 'Abwesend'
+  };
+  function deState(text) {
+    return String(text).split(' · ').map((part) => {
+      const t = DE_STATE[part.trim().toLowerCase()];
+      return t || part;
+    }).join(' · ');
   }
 
   function esc(s) {
