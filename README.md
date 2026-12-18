@@ -47,6 +47,9 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
   Gesamtliste zum Markieren auf. Gespeichert im Launcher, gilt nur für die Tuner-Sender.
 - Farbtasten (ohne Anzeige am Bildschirm): Rot = LG Home · Grün = HA-Leiste · Gelb = IPTV-Guide · Blau = neu laden
 - Magic Remote: Zeiger und Mausrad
+- Apps starten ohne LGs Ladebildschirm: Bis die App da ist, steht ihr Pixel-Logo groß in der Mitte.
+  Erlaubt der Fernseher das nicht, öffnet der Launcher nach 1,5 s über Glasshouse. Klappt der Start
+  nicht, erscheint eine Meldung.
 
 ## Im Dashboard einstellbar (Home → Home customisation)
 
@@ -105,3 +108,9 @@ Push aus (`.github/workflows/tests.yml`).
 | `fonts/` | Inter als verkleinerte WOFF2-Dateien (SIL Open Font License, siehe `fonts/OFL.txt`) |
 | `tests/` | Testumgebung mit nachgebautem Glasshouse (nicht im Paket) |
 | `mockups/` | Entwürfe der vier Design-Richtungen (nicht im Paket) |
+
+## Dank
+
+Ein paar Ideen stammen aus [Silk](https://github.com/alharethh/glasshouse-silk) von alharethh
+(MIT-Lizenz): App-Start ohne Ladebildschirm über den App-Manager, Farbschein aus zwei Icon-Farben,
+Vorberechnen der Icons im Hintergrund und das sofortige Erkennen per `visibilitychange`.

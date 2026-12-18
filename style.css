@@ -205,7 +205,7 @@ body.idle .glow.show { opacity: 0.3; }
 body.idle.night #saver { opacity: 0.3; }
 
 /* ---------- Pixel-Logo oben rechts ---------- */
-#pix { position: absolute; right: calc(var(--side) - 1vh); top: 2.5vh; width: 38vh; height: 38vh; display: none; transition: opacity 800ms ease; }
+#pix { position: absolute; right: calc(var(--side) - 1vh); top: 2.5vh; width: 38vh; height: 38vh; display: none; transition: opacity 800ms ease, transform 600ms cubic-bezier(.2,.7,.2,1); }
 body.pix #pix { display: block; }
 body.pix #bento { right: calc(var(--side) + 40vh); }
 body.pix #hero { right: calc(var(--side) + 40vh); }
@@ -269,3 +269,16 @@ body.night #snow { opacity: 0.75; }
   90% { transform: rotate(3deg); }
   95% { transform: rotate(-1.5deg); }
 }
+
+/* ---------- App-Start: Pixel-Logo fliegt in die Mitte, alles andere tritt zurück ---------- */
+#launchmsg {
+  position: absolute; left: 0; right: 0; top: 77vh; text-align: center; font-size: 3vh; font-weight: 500;
+  color: rgba(255,255,255,0.85); opacity: 0; transition: opacity 400ms ease; pointer-events: none;
+}
+body.launching #launchmsg { opacity: 1; }
+body.launching #pix {
+  display: block; transform: translate(calc(-44vw + 18vh), 24.5vh) scale(1.5);
+  animation: pix-pulse 1.4s ease-in-out 600ms infinite alternate;
+}
+body.launching #bento, body.launching #hero, body.launching #viewport, body.launching #hint { opacity: 0.08; }
+@keyframes pix-pulse { from { opacity: 1; } to { opacity: 0.6; } }

@@ -32,6 +32,16 @@ async function launch(browser, opts) {
   p.on('pageerror', (e) => p.errors.push(e.message));
   await p.clock.install({ time: new Date(opts.time || DAY) });
   if (opts.store) await p.addInitScript((s) => { window.__initStore = s; }, opts.store);
+  if (opts.luna) await p.addInitScript((mode) => {
+    window.__luna = [];
+    window.PalmServiceBridge = function () {
+      this.call = (uri, body) => {
+        window.__luna.push(uri + ' ' + body);
+        if (mode === 'ok') setTimeout(() => this.onservicecallback(JSON.stringify({ returnValue: true })), 50);
+        if (mode === 'deny') setTimeout(() => this.onservicecallback(JSON.stringify({ returnValue: false })), 50);
+      };
+    };
+  }, opts.luna);
   await p.addInitScript({ path: MOCK });
   await p.goto(URL);
   await p.clock.runFor(1500);
@@ -235,6 +245,42 @@ async function pixel(b) {
   await h.close();
 }
 
+async function launching(b) {
+  console.log('App-Start ohne Ladebildschirm');
+  let p = await launch(b, { luna: 'ok' });
+  await p.key('Enter'); await p.settle();
+  check('startet über den App-Manager ohne Ladebildschirm', await p.ev(() => __luna.length === 1 && __luna[0].indexOf('applicationManager/launch') !== -1 && __luna[0].indexOf('"noSplash":true') !== -1 && __luna[0].indexOf('"id":"netflix"') !== -1), await p.ev(() => __luna));
+  check('Pixel-Logo in der Mitte, Rest gedimmt', await p.ev(() => document.body.classList.contains('launching') && document.getElementById('launchmsg').textContent === 'Netflix wird geöffnet …'));
+  await p.clock.runFor(2000); await p.waitForTimeout(50);
+  check('kein doppelter Start über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') === -1));
+  await p.ev(() => __gh.cov(true));
+  check('Startbild endet, sobald die App vorne ist', await p.ev(() => !document.body.classList.contains('launching')));
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  p = await launch(b, { luna: 'deny' });
+  await p.key('Enter'); await p.clock.runFor(200); await p.waitForTimeout(50);
+  check('abgelehnt: gewohnter Weg über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') !== -1));
+  await p.close();
+
+  p = await launch(b, { luna: 'silent' });
+  await p.key('Enter'); await p.clock.runFor(1600); await p.waitForTimeout(50);
+  check('keine Antwort: nach 1,5 s über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') !== -1));
+  await p.clock.runFor(26000); await p.waitForTimeout(50);
+  check('Startbild endet spätestens nach 25 s', await p.ev(() => !document.body.classList.contains('launching')));
+  await p.close();
+
+  p = await launch(b);
+  await p.ev(() => { window.Glasshouse.open = (k, id, cb) => cb(new Error('nicht installiert')); });
+  await p.key('Enter'); await p.settle();
+  check('Fehler: Meldung statt Startbild', await p.ev(() => !document.body.classList.contains('launching') && document.getElementById('toast').textContent.indexOf('Netflix ließ sich nicht öffnen') === 0), await p.ev(() => document.getElementById('toast').textContent));
+  check('zwei Farben aus einem zweifarbigen Icon', await p.evaluate(() => new Promise((res) => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="32" height="64" fill="#e01020"/><rect x="32" width="32" height="64" fill="#1040e0"/></svg>';
+    __launcherTest.iconColours('data:image/svg+xml,' + encodeURIComponent(svg), (c) => res(!!(c && c[0] && c[1] && Math.abs(c[0][0] - c[1][0]) > 100)));
+  })));
+  await p.close();
+}
+
 async function cards(b) {
   console.log('Board, Nachrichten, Akku, Hintergrund, Schnee');
   const p = await launch(b);
@@ -288,7 +334,7 @@ async function cards(b) {
 (async () => {
   const b = await chromium.launch();
   try {
-    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, cards]) await t(b);
+    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards]) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
   } finally {
     await b.close();

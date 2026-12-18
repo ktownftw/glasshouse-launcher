@@ -195,30 +195,55 @@
 
   // ================================================================ Farbschein
 
-  // Kräftigste Farbe eines Icons, aufgehellt für den Schein. null, wo es keine
-  // gibt (graue Icons) oder das Bild nicht gelesen werden darf.
+  // Die ein oder zwei Farben, von denen ein Icon am meisten hat (Idee aus Silk,
+  // github.com/alharethh/glasshouse-silk, MIT): Farbtöne in 18 Fächer sortiert,
+  // gewichtet nach Sättigung und Helligkeit, sodass ein dunkler Grund gegen ein
+  // kräftiges Logo verliert. Ergebnis [Haupt, Zweit oder null], oder null bei
+  // grauen Icons und Bildern, die nicht gelesen werden dürfen.
   const colourCache = {};
-  function iconColour(url, cb) {
+  function iconColours(url, cb) {
     if (!url) return cb(null);
     if (colourCache[url] !== undefined) return cb(colourCache[url]);
     const img = new Image();
     img.onload = () => {
       let out = null;
       try {
-        const c = document.createElement('canvas');
-        c.width = c.height = 24;
+        const N = 32, c = document.createElement('canvas');
+        c.width = c.height = N;
         const g = c.getContext('2d');
-        g.drawImage(img, 0, 0, 24, 24);
-        const px = g.getImageData(0, 0, 24, 24).data;
-        let r = 0, gr = 0, b = 0, w = 0;
+        g.drawImage(img, 0, 0, N, N);
+        const px = g.getImageData(0, 0, N, N).data;
+        const bins = [];
+        for (let k = 0; k < 18; k++) bins.push([0, 0, 0, 0]);
         for (let i = 0; i < px.length; i += 4) {
           if (px[i + 3] < 160) continue;
-          const mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]);
-          const sat = mx ? (mx - mn) / mx : 0;
-          if (sat < 0.3 || mx < 50) continue;
-          r += px[i] * sat; gr += px[i + 1] * sat; b += px[i + 2] * sat; w += sat;
+          const r = px[i], gg = px[i + 1], b = px[i + 2];
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+          const sat = mx ? d / mx : 0, val = mx / 255;
+          if (sat < 0.25 || val < 0.2) continue;
+          let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+          h = (h * 60 + 360) % 360;
+          const w = sat * val * val, bin = bins[Math.floor(h / 20) % 18];
+          bin[0] += w; bin[1] += r * w; bin[2] += gg * w; bin[3] += b * w;
         }
-        if (w > 6) out = vivid([r / w, gr / w, b / w]);
+        const pick = (skip) => {
+          let best = -1;
+          for (let k = 0; k < 18; k++) {
+            if (skip !== undefined && Math.min(Math.abs(k - skip), 18 - Math.abs(k - skip)) < 3) continue;
+            if (best === -1 || bins[k][0] > bins[best][0]) best = k;
+          }
+          return best;
+        };
+        const avg = (k) => { // Fach mit seinen Nachbarn, damit Kanten nicht zerfallen
+          let w = 0, r = 0, gg = 0, b = 0;
+          [k - 1, k, k + 1].forEach((j) => { const x = bins[(j + 18) % 18]; w += x[0]; r += x[1]; gg += x[2]; b += x[3]; });
+          return vivid([r / w, gg / w, b / w]);
+        };
+        const a = pick();
+        if (bins[a][0] > 4) {
+          const b2 = pick(a);
+          out = [avg(a), b2 !== -1 && bins[b2][0] > bins[a][0] * 0.25 ? avg(b2) : null];
+        }
       } catch (e) { out = null; }
       colourCache[url] = out;
       cb(out);
@@ -226,6 +251,8 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb) }; // nur für die Tests
+  const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
   function hsl2rgb(h, s, l) {
@@ -267,17 +294,18 @@
   // sonst müsste der Browser bei jedem Fokuswechsel alle Elemente neu berechnen.
   let glowOn = 'A', glowKey = '', glowRgb = ACCENT;
 
-  function paintGlow(cv, rgb) {
+  function paintGlow(cv, rgb, rgb2) {
     const g = cv.getContext('2d'), W = cv.width, H = cv.height;
     g.clearRect(0, 0, W, H);
-    // wie radial-gradient(<rx> <ry> at <x> <y>, rgba(c, a), transparent 70%)
-    [[0.10, 0.40, 0.55, 0.50, 0.26], [0.82, 0.30, 0.70, 0.62, 0.50]].forEach((s) => {
+    // wie radial-gradient(<rx> <ry> at <x> <y>, rgba(c, a), transparent 70%);
+    // links leuchtet die Zweitfarbe des Icons, wo es eine hat
+    [[0.10, 0.40, 0.55, 0.50, 0.26, rgb2 || rgb], [0.82, 0.30, 0.70, 0.62, 0.50, rgb]].forEach((s) => {
       const cx = s[0] * W, cy = s[1] * H, rx = s[2] * W, ry = s[3] * H;
       g.save();
       g.translate(cx, cy);
       g.scale(rx, ry);
       const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      const c = rgb.join(',');
+      const c = s[5].join(',');
       grad.addColorStop(0, 'rgba(' + c + ',' + s[4] + ')');
       grad.addColorStop(0.35, 'rgba(' + c + ',' + (s[4] * 0.55).toFixed(3) + ')');
       grad.addColorStop(0.7, 'rgba(' + c + ',0)');
@@ -295,9 +323,10 @@
     if (it && it.el.className.indexOf('ic') === 0) it.el.style.setProperty('--fg', glowRgb.join(','));
   }
 
-  function setGlow(rgb) {
+  function setGlow(rgb, rgb2) {
     const use = settings.glow && rgb ? rgb : ACCENT;
-    const key = use.join(',');
+    const second = settings.glow && rgb && rgb2 ? rgb2 : null;
+    const key = use.join(',') + (second ? '|' + second.join(',') : '');
     if (!settings.glow) {
       $('glowA').classList.remove('show');
       $('glowB').classList.remove('show');
@@ -311,7 +340,7 @@
     if (key === glowKey) return;
     glowKey = key;
     const next = glowOn === 'A' ? 'B' : 'A';
-    paintGlow($('glow' + next), use);
+    paintGlow($('glow' + next), use, second);
     $('glow' + next).classList.add('show');
     $('glow' + glowOn).classList.remove('show');
     glowOn = next;
@@ -519,7 +548,7 @@
     setText('hint', moving ? '◀ ▶ verschieben · OK oder Zurück: fertig' : (h.hint || ''));
     if (h.iconUrl) {
       setGlow(h.colour || null);
-      iconColour(h.iconUrl, (c) => { if (heroKey === item.key) { setGlow(c || h.colour || null); showPixel(item); } });
+      iconColours(h.iconUrl, (c) => { if (heroKey === item.key) { setGlow(c ? c[0] : h.colour || null, c && c[1]); showPixel(item); } });
     } else {
       setGlow(h.colour || null);
       showPixel(item);
@@ -572,15 +601,16 @@
   }
 
   // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
-  function pixSample(h, cb, N) {
+  function pixSample(h, cb, N, base) {
     N = N || PIX_N;
+    base = base || glowRgb;
     const c = document.createElement('canvas');
     c.width = c.height = N;
     const g = c.getContext('2d');
     const read = (kind, bg) => {
       let px;
       try { px = g.getImageData(0, 0, N, N).data; } catch (e) { return cb(null); }
-      const tint = lighter(glowRgb);
+      const tint = lighter(base);
       const out = [];
       const r0 = N * 0.24; // abgerundete Ecken wie bei den Icons
       for (let y = 0; y < N; y++) {
@@ -609,7 +639,7 @@
       cb(res);
     };
     if (h.pixText) {
-      g.fillStyle = 'rgb(' + (h.pixBg || glowRgb).join(',') + ')';
+      g.fillStyle = 'rgb(' + (h.pixBg || base).join(',') + ')';
       g.fillRect(0, 0, N, N);
       g.fillStyle = '#fff';
       g.font = '700 ' + (h.pixText.length > 2 ? 10 : 14) + 'px sans-serif';
@@ -625,7 +655,7 @@
       if (!box) { g.drawImage(img, 0, 0, N, N); return read('tile'); }
       // Breite Schriftzüge (z. B. NETFLIX) brauchen ein feineres Raster.
       const wide = box.w / box.h;
-      if (N === PIX_N && wide > 1.6) return pixSample(h, cb, wide > 3 ? 56 : 42);
+      if (N === PIX_N && wide > 1.6) return pixSample(h, cb, wide > 3 ? 56 : 42, base);
       const side = Math.max(box.w, box.h);
       g.drawImage(img, box.cx - side / 2, box.cy - side / 2, side, side, 0, 0, N, N);
       read('logo', box.bg);
@@ -634,8 +664,8 @@
     img.src = h.iconUrl || pixGlyph(h.pix || 'apps');
   }
 
-  function showPixel(item) {
-    if (!pixOn() || !item) return;
+  function showPixel(item, force) {
+    if (!item || (!pixOn() && !force)) return;
     const key = item.key + '|' + glowRgb.join(',');
     if (key === pixKey) return;
     pixKey = key;
@@ -671,10 +701,7 @@
     };
     if (cached) return use(pixCopy(cached));
     pixSample(item.hero, (cells) => {
-      if (cells) {
-        if (pixOrder.push(key) > 80) delete pixCache[pixOrder.shift()];
-        pixCache[key] = cells;
-      }
+      pixStore(key, cells);
       if (pixKey === key) use(cells && pixCopy(cells));
     });
   }
@@ -682,6 +709,104 @@
   const pixCache = {}, pixOrder = [];
   let pixLastAt = 0;
   function pixCopy(c) { const a = c.slice(); a.n = c.n; return a; }
+  function pixStore(key, cells) {
+    if (!cells || pixCache[key]) return;
+    if (pixOrder.push(key) > 80) delete pixCache[pixOrder.shift()];
+    pixCache[key] = cells;
+  }
+
+  // Vorarbeit im Hintergrund (Idee aus Silk): Farben und Pixel-Logos der Apps
+  // nacheinander berechnen, die nächsten am Fokus zuerst, immer nur eine pro
+  // Leerlauf-Moment. So ist der erste Besuch einer App schon so schnell wie jeder weitere.
+  let prepQueue = [], prepBusy = false;
+  function prepareApps() {
+    const row = rows[appsIndex()];
+    if (!row) return;
+    const at = row.col || 0;
+    prepQueue = row.items.map((it, i) => ({ it: it, d: Math.abs(i - at) }))
+      .filter((x) => x.it.app && x.it.hero.iconUrl)
+      .sort((a, b) => a.d - b.d).map((x) => x.it);
+    if (!prepBusy) prepNext();
+  }
+  function prepNext() {
+    const it = prepQueue.shift();
+    if (!it || covered || document.hidden) { prepBusy = false; return; }
+    prepBusy = true;
+    const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 50));
+    later(() => iconColours(it.hero.iconUrl, (c) => {
+      const glow = settings.glow && (c ? c[0] : it.hero.colour) ? (c ? c[0] : it.hero.colour) : ACCENT;
+      const key = it.key + '|' + glow.join(',');
+      if (!pixOn() || pixCache[key]) return prepNext();
+      pixSample(it.hero, (cells) => { pixStore(key, cells); setTimeout(prepNext, 0); }, undefined, glow);
+    }));
+  }
+
+  // ================================================================ App-Start
+  // Nach Silk (github.com/alharethh/glasshouse-silk, MIT): Die App direkt beim
+  // App-Manager des Fernsehers starten, ohne LGs Ladebildschirm. Bis sie da ist,
+  // steht ihr Pixel-Logo groß in der Mitte. Wo der Fernseher das nicht erlaubt,
+  // nach 1,5 s der gewohnte Weg über Glasshouse.
+
+  let launching = null, launchTimers = [], lunaLine = null;
+
+  function clearLaunchTimers() {
+    launchTimers.forEach(clearTimeout);
+    launchTimers = [];
+  }
+
+  function launchApp(item) {
+    const a = item.app;
+    if (launching) return;
+    remember(a);
+    launching = a.id;
+    setText('launchmsg', a.title + ' wird geöffnet …');
+    showPixel(item, true);
+    document.body.classList.add('launching');
+    clearLaunchTimers();
+    const viaGlasshouse = () => GH.open('app', a.id, launchFailed(a));
+    launchTimers.push(setTimeout(endLaunch, 25000));                     // nie ewig warten
+    launchTimers.push(setTimeout(() => { if (launching && !covered && !document.hidden) viaGlasshouse(); }, 13000));
+    lunaLaunch(a.id, viaGlasshouse);
+  }
+
+  function lunaLaunch(id, other) {
+    let asked = false;
+    const fallback = () => { if (!asked) { asked = true; other(); } };
+    if (!window.PalmServiceBridge || /^page:/.test(id)) return fallback();
+    try {
+      lunaLine = new window.PalmServiceBridge(); // festhalten, sonst geht die Antwort verloren
+      lunaLine.onservicecallback = (m) => {
+        let r = null;
+        try { r = JSON.parse(m); } catch (e) { r = null; }
+        if (r && r.returnValue) asked = true;
+        else fallback();
+      };
+      lunaLine.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: id, noSplash: true, spinner: false }));
+      launchTimers.push(setTimeout(fallback, 1500));
+    } catch (e) { fallback(); }
+  }
+
+  const launchFailed = (a) => (err) => {
+    if (!err) return;
+    endLaunch();
+    toast(a.title + ' ließ sich nicht öffnen' + (err.message ? ': ' + err.message : ''));
+  };
+
+  function endLaunch() {
+    clearLaunchTimers();
+    if (!launching) return;
+    launching = null;
+    document.body.classList.remove('launching');
+    if (!pixOn()) { pixKey = ''; const cv = $('pix'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+  }
+
+  // Der Fernseher meldet sofort, wenn eine App vorne ist oder wieder weg –
+  // schneller als der Herzschlag von Glasshouse.
+  document.addEventListener('visibilitychange', () => {
+    snowCheck();
+    if (document.hidden) { clearLaunchTimers(); return; }
+    if (launching) setTimeout(endLaunch, 60);
+  });
 
   // ================================================================ Daten
 
@@ -734,6 +859,7 @@
     loadCatalogue(() => loadChannels(() => loadHa(() => {
       if (force !== true && curSig() === builtSig && rows.length) return;
       build();
+      prepareApps();
     })));
   }
 
@@ -769,7 +895,7 @@
         pixText: a.icon || isPage ? null : initials(a.title),
         pixBg: tint
       },
-      open: () => { remember(a); GH.open('app', a.id, done); },
+      open: () => launchApp(item),
       hold: () => startMove(item)
     };
     if (a.icon) {
@@ -1389,7 +1515,7 @@
   }
 
   function wantSnow() {
-    if (covered || screenOff) return false;
+    if (covered || screenOff || document.hidden) return false;
     if (snowForce) return snowForce === 'on';
     const m = settings.snow;
     if (m === 'on') return true;
@@ -1569,6 +1695,7 @@
     covered = isCovered;
     clearInterval(clockTimer);
     if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
+    endLaunch();
     snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten
     if (!covered) { startClock(); loadAll(); }
