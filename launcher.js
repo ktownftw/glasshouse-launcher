@@ -50,6 +50,10 @@
           if (all[k] !== undefined && all[k] !== null) settings[k] = all[k];
         });
         if (all.recent && all.recent.id) recent = all.recent;
+        // Ändert jemand den Schneemodus im Dashboard, gilt wieder die Einstellung.
+        if (snowSetting !== null && snowSetting !== settings.snow) setSnowForce(null);
+        else if (all.snowForce === 'on' || all.snowForce === 'off') snowForce = all.snowForce;
+        snowSetting = settings.snow;
         if (Array.isArray(all.tvFavs)) tvFavs = all.tvFavs.filter((x) => typeof x === 'string');
         if (Array.isArray(all.appOrder)) appOrder = all.appOrder.filter((x) => typeof x === 'string');
       }
@@ -635,8 +639,8 @@
     const key = item.key + '|' + glowRgb.join(',');
     if (key === pixKey) return;
     pixKey = key;
-    pixSample(item.hero, (cells) => {
-      if (pixKey !== key) return;
+    const cached = pixCache[key];
+    const use = (cells) => {
       const cv = $('pix');
       const g = cv.getContext('2d');
       cancelAnimationFrame(pixFrame);
@@ -646,11 +650,14 @@
         const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
       }
       const pitch = cv.width / (cells.n || PIX_N), s = pitch * (PIX_CELL - PIX_GAP) / PIX_CELL;
-      const shine = Math.max(1, pitch / 4), t0 = performance.now(), dur = 420;
+      // Beim schnellen Blättern sofort ganz zeichnen statt die Animation neu zu starten.
+      const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 420;
+      pixLastAt = t0;
+      const shine = Math.max(1, pitch / 4);
       let drawn = 0;
       g.clearRect(0, 0, cv.width, cv.height);
       const step = (now) => {
-        const upto = Math.min(cells.length, Math.ceil(cells.length * (now - t0) / dur));
+        const upto = dur ? Math.min(cells.length, Math.ceil(cells.length * (now - t0) / dur)) : cells.length;
         for (; drawn < upto; drawn++) {
           const c = cells[drawn], x = c[0] * pitch, y = c[1] * pitch;
           g.fillStyle = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
@@ -661,8 +668,20 @@
         if (drawn < cells.length) pixFrame = requestAnimationFrame(step);
       };
       pixFrame = requestAnimationFrame(step);
+    };
+    if (cached) return use(pixCopy(cached));
+    pixSample(item.hero, (cells) => {
+      if (cells) {
+        if (pixOrder.push(key) > 80) delete pixCache[pixOrder.shift()];
+        pixCache[key] = cells;
+      }
+      if (pixKey === key) use(cells && pixCopy(cells));
     });
   }
+  // Abgetastete Logos: Laden, Dekodieren und Auslesen nur einmal pro Element und Farbe.
+  const pixCache = {}, pixOrder = [];
+  let pixLastAt = 0;
+  function pixCopy(c) { const a = c.slice(); a.n = c.n; return a; }
 
   // ================================================================ Daten
 
@@ -1120,6 +1139,9 @@
   // ================================================================ Fokus & Bewegung
 
   let focusedEl = null, activeRowEl = null;
+  // Erst messen, dann schreiben: Zu Beginn eines Tastendrucks ist das Layout
+  // noch gültig, die Messungen kosten dann nichts. Würden sie nach den
+  // Klassenwechseln gelesen, müsste der Browser sofort neu rechnen.
   function focus(r, c, scroll) {
     if (!rows.length) return;
     r = Math.max(0, Math.min(rows.length - 1, r));
@@ -1127,25 +1149,25 @@
     c = Math.max(0, Math.min(row.items.length - 1, c));
     const el = row.items[c].el;
     if (scroll === false && el === focusedEl) return; // Maus über demselben Eintrag
+    rowIdx = r;
+    row.col = c;
+    let tx = null, ty = null;
+    if (scroll !== false) { tx = trackOffset(row); ty = rowsOffset(row); }
     if (focusedEl && focusedEl !== el) focusedEl.classList.remove('focus');
     if (activeRowEl && activeRowEl !== row.el) activeRowEl.classList.remove('active');
     el.classList.add('focus');
     row.el.classList.add('active');
     focusedEl = el;
     activeRowEl = row.el;
-    rowIdx = r;
-    row.col = c;
+    if (tx !== null && tx !== row.tx) { row.tx = tx; row.track.style.transform = 'translateX(' + -tx + 'px)'; }
+    if (ty !== null && ty !== rowsTy) { rowsTy = ty; $('rows').style.transform = 'translateY(' + -ty + 'px)'; }
     showHero(row.items[c]);
-    if (scroll !== false) {
-      scrollTrack(row);
-      scrollRows();
-    }
   }
 
   // Das Element im Fokus steht an zweiter Stelle, das vorige bleibt sichtbar.
   // Reihe nur verschieben, wenn das gewählte Element sonst (fast) aus dem Bild liefe.
   // So bleibt beim Wechsel zwischen den Reihen alles stehen, wo es ist.
-  function scrollTrack(row) {
+  function trackOffset(row) {
     const first = row.items[0].el, el = row.items[row.col].el;
     const side = first.offsetLeft - row.strip.offsetLeft;       // Innenabstand links
     const view = row.strip.clientWidth - 2 * side;               // sichtbare Breite
@@ -1155,16 +1177,13 @@
     if (start - margin < tx) tx = start - margin;
     else if (end + margin > tx + view) tx = end + margin - view;
     const max = row.track.offsetWidth - row.strip.clientWidth;
-    tx = Math.round(Math.max(0, Math.min(tx, Math.max(0, max))));
-    if (tx === row.tx) return;
-    row.tx = tx;
-    row.track.style.transform = 'translateX(' + -tx + 'px)';
+    return Math.round(Math.max(0, Math.min(tx, Math.max(0, max))));
   }
 
-  function scrollRows() {
-    const box = $('rows'), view = $('viewport'), row = rows[rowIdx];
-    const max = Math.max(0, box.offsetHeight - view.clientHeight);
-    box.style.transform = 'translateY(' + -Math.min(row.el.offsetTop, max) + 'px)';
+  let rowsTy = null;
+  function rowsOffset(row) {
+    const max = Math.max(0, $('rows').offsetHeight - $('viewport').clientHeight);
+    return Math.min(row.el.offsetTop, max);
   }
 
   function moveCol(step) {
@@ -1257,6 +1276,7 @@
   // der Prozessor bleibt für die Bedienung frei. Unten wächst eine Schneedecke.
 
   let snowOn = false, snowBuilt = false, snowWeather = '', pileTimer = null, pileLevel = 0;
+  let snowForce = null, snowSetting = null; // Taste 0: 'on'/'off' statt der Einstellung
   let screenOff = false;
   const FLAKE_SVG = 'url("data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round">' +
@@ -1270,11 +1290,10 @@
       const big = i % 8 === 0, z = Math.random();
       const size = big ? 2.2 + Math.random() * 1.4 : 0.4 + z * 0.9;     // vh
       const fall = big ? 16 + Math.random() * 8 : 9 + (1 - z) * 12;     // Sekunden
-      const sway = 2.5 + Math.random() * 3;
-      html += '<i style="left:' + (Math.random() * 100).toFixed(1) + 'vw;animation-duration:' + fall.toFixed(1) +
-        's;animation-delay:-' + (Math.random() * fall).toFixed(1) + 's"><b class="' + (big ? 'star' : 'dot') +
-        '" style="width:' + size.toFixed(2) + 'vh;height:' + size.toFixed(2) + 'vh;opacity:' + (big ? 0.95 : 0.45 + z * 0.5).toFixed(2) +
-        ';animation-duration:' + sway.toFixed(1) + 's;animation-delay:-' + (Math.random() * sway).toFixed(1) + 's"></b></i>';
+      // Ein Element, eine Animation: Fallen und Pendeln stecken im selben Keyframe-Pfad.
+      html += '<i class="' + (big ? 'star' : 'dot') + (i % 2 ? ' alt' : '') + '" style="left:' + (Math.random() * 100).toFixed(1) +
+        'vw;width:' + size.toFixed(2) + 'vh;height:' + size.toFixed(2) + 'vh;opacity:' + (big ? 0.95 : 0.45 + z * 0.5).toFixed(2) +
+        ';animation-duration:' + fall.toFixed(1) + 's;animation-delay:-' + (Math.random() * fall).toFixed(1) + 's"></i>';
     }
     // Schneedecke: eine zufällige Hügellinie, die mit scaleY wächst
     let d = 'M0 40', x = 0;
@@ -1282,6 +1301,7 @@
     d += ' V40Z';
     html += '<div id="pile" style="background-image:url(&quot;data:image/svg+xml,' + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40" preserveAspectRatio="none"><path fill="#eef4ff" d="' + d + '"/></svg>') + '&quot;)"></div>';
+    html += '<canvas id="snowman" width="' + (SNOWMAN[0].length * 10) + '" height="' + (SNOWMAN.length * 10) + '"></canvas>';
     box.innerHTML = html;
     const stars = box.querySelectorAll('.star');
     for (let i = 0; i < stars.length; i++) stars[i].style.backgroundImage = FLAKE_SVG;
@@ -1289,12 +1309,88 @@
 
   // Die Decke wächst in etwa 4 Minuten auf volle Höhe und taut ohne Schnee wieder.
   function pileStep() {
-    pileLevel = Math.min(1, pileLevel + 0.05);
+    pileLevel = Math.min(1, pileLevel + 0.1);
     $('pile').style.transform = 'scaleY(' + pileLevel.toFixed(2) + ')';
+    if (pileLevel >= 1 && !snowmanUp) buildSnowman();
+  }
+
+  // ---- Pixel-Schneemann: steht auf der vollen Schneedecke, baut sich von unten auf.
+  // W Schnee, S Schatten, K Kohle, H Hut, R Schal, O Karotte, B Ast
+  const SNOWMAN = [
+    '.....HHHHHH.....',
+    '.....HHHHHH.....',
+    '.....HHHHHH.....',
+    '.....RRRRRR.....',
+    '...HHHHHHHHHH...',
+    '.....WWWWWS.....',
+    '....WWKWWKWS....',
+    '....WWWWWOOOO...',
+    '....WKWWWWKWS...',
+    '.....WKKKKWS....',
+    '...RRRRRRRRRR...',
+    'B..WWWRRWWWWS..B',
+    '.B.WWWRRWKWWS.B.',
+    '..BWWWRRWWWWSB..',
+    '..WWWWWWWKWWWS..',
+    '..WWWWWWWWWWWS..',
+    '.WWWWWWWWWWWWWS.',
+    '.WWWWWWWKWWWWWS.',
+    '.WWWWWWWWWWWWWS.',
+    '.WWWWWWWWWWWWWS.',
+    '..WWWWWWWWWWWS..',
+    '...WWWWWWWWSS...'
+  ];
+  const SNOWMAN_COL = { W: '#f4f8ff', S: '#c3d2ea', K: '#1d2330', H: '#4a5670', R: '#e53935', O: '#ff8f1f', B: '#7a4a2a' };
+  let snowmanUp = false, snowmanFrame = 0;
+
+  function buildSnowman() {
+    snowmanUp = true;
+    const cv = $('snowman');
+    const g = cv.getContext('2d');
+    const rows = SNOWMAN.length, t0 = performance.now(), dur = 2600;
+    let done = 0;
+    g.clearRect(0, 0, cv.width, cv.height);
+    cv.classList.add('up');
+    cancelAnimationFrame(snowmanFrame);
+    const step = (now) => {
+      const upto = Math.min(rows, Math.ceil(rows * (now - t0) / dur));
+      for (; done < upto; done++) {
+        const y = rows - 1 - done, line = SNOWMAN[y];
+        for (let x = 0; x < line.length; x++) {
+          const c = SNOWMAN_COL[line[x]];
+          if (!c) continue;
+          g.fillStyle = c;
+          g.fillRect(x * 10, y * 10, 9.2, 9.2);
+          g.fillStyle = 'rgba(255,255,255,0.18)'; // LED-Glanz wie beim Pixel-Logo
+          g.fillRect(x * 10, y * 10, 9.2, 2);
+        }
+      }
+      if (done < rows) snowmanFrame = requestAnimationFrame(step);
+    };
+    snowmanFrame = requestAnimationFrame(step);
+  }
+
+  function meltSnowman() {
+    snowmanUp = false;
+    cancelAnimationFrame(snowmanFrame);
+    if ($('snowman')) $('snowman').classList.remove('up');
+  }
+
+  // Taste 0: Schnee an oder aus, gemerkt bis zur nächsten Änderung im Dashboard.
+  function setSnowForce(v) {
+    snowForce = v;
+    if (GH.storage) GH.storage.set('snowForce', v, () => {});
+  }
+
+  function toggleSnow() {
+    setSnowForce(snowOn ? 'off' : 'on');
+    snowCheck();
+    toast(snowOn ? 'Schnee an – bald steht unten ein Schneemann' : 'Schnee aus');
   }
 
   function wantSnow() {
     if (covered || screenOff) return false;
+    if (snowForce) return snowForce === 'on';
     const m = settings.snow;
     if (m === 'on') return true;
     if (m === 'december') return new Date().getMonth() === 11;
@@ -1315,6 +1411,7 @@
     } else if (snowBuilt) {
       pileLevel = 0;
       $('pile').style.transform = 'scaleY(0)';
+      meltSnowman();
     }
   }
 
@@ -1392,6 +1489,7 @@
     pointerActive = false;
     if (activity()) { e.preventDefault(); return; }
     const digit = e.keyCode >= 48 && e.keyCode <= 57 ? e.keyCode - 48 : e.keyCode >= 96 && e.keyCode <= 105 ? e.keyCode - 96 : -1;
+    if (digit === 0 && !numBuf && !moving) { toggleSnow(); e.preventDefault(); return; } // 0 allein: Schnee
     if (digit !== -1 && !moving) { numKey(digit); e.preventDefault(); return; }
     if (numBuf) {
       if (e.keyCode === 13) numGo();

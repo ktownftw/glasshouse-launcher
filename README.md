@@ -22,6 +22,9 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 - **Schneemodus:** Flocken und Schneekristalle fallen über den Bildschirm, unten wächst eine
   Schneedecke. Aus, im Dezember (Standard), wenn es draußen schneit (laut Wetter) oder immer.
   Läuft als CSS-Animation auf dem Grafikchip und pausiert, solange eine App läuft.
+  **Taste 0** schaltet den Schnee an oder aus (gemerkt, bis der Schneemodus im Dashboard
+  geändert wird). Ist die Schneedecke nach etwa 2 Minuten voll, baut sich unten rechts
+  ein **Pixel-Schneemann** auf, der ab und zu wackelt.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps als große Icons (Apps ohne Icon als farbige Kachel mit Initialen);

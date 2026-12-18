@@ -247,7 +247,7 @@ async function cards(b) {
   check('ohne Board und Nachrichten keine Karte', await p.ev(() => document.getElementById('feed').classList.contains('hidden')));
   check('Schnee im Dezember', await p.ev(() => document.body.classList.contains('snow')));
   await p.clock.runFor(2000); await p.waitForTimeout(200);
-  check('Flocken fallen', await p.ev(() => document.querySelectorAll('#snow i').length === 48 && getComputedStyle(document.querySelector('#snow i')).animationName === 'snow-fall'));
+  check('Flocken fallen', await p.ev(() => document.querySelectorAll('#snow i').length === 48 && /^snow-/.test(getComputedStyle(document.querySelector('#snow i')).animationName)));
   check('Schneedecke wächst', await p.ev(() => parseFloat(document.getElementById('pile').style.transform.replace('scaleY(', '')) > 0));
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
@@ -259,7 +259,24 @@ async function cards(b) {
   await q.close();
   const r = await launch(b, { store: { snow: 'off' } });
   check('Schnee abschaltbar', await r.ev(() => !document.body.classList.contains('snow')));
+  await r.key('0');
+  check('Taste 0 schaltet Schnee an', await r.ev(() => document.body.classList.contains('snow')) && (await r.ev(() => __store.snowForce)) === 'on');
+  check('Taste 0 öffnet keinen Sender', (await r.ev(() => __opened.length)) === 0);
+  await r.clock.runFor(10 * 12000 + 500); await r.waitForTimeout(3200); await r.clock.runFor(3000);
+  check('Schneemann steht auf der vollen Decke', await r.ev(() => {
+    const c = document.getElementById('snowman'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return c.classList.contains('up') && n > 10000;
+  }));
+  await r.key('1'); await r.key('0');
+  check('„1“ und „0“ bleiben Sender 10', (await r.ev(() => document.getElementById('numpad').textContent)) === '10');
+  await r.key('Escape'); await r.key('0');
+  check('Taste 0 schaltet wieder aus', await r.ev(() => !document.body.classList.contains('snow') && !document.getElementById('snowman').classList.contains('up')));
+  check('keine Fehler', !r.errors.length, r.errors);
   await r.close();
+  const z = await launch(b, { store: { snow: 'off', snowForce: 'on' } });
+  check('Schnee-Taste bleibt nach Neustart gemerkt', await z.ev(() => document.body.classList.contains('snow')));
+  await z.close();
 }
 
 (async () => {
