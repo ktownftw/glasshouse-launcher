@@ -138,6 +138,22 @@ html, body {
 .ctl.focus .knob { transform: scale(1.1); box-shadow: 0 0 0 0.45vh var(--accent), 0 1.4vh 3vh rgba(0,0,0,0.5); }
 .ctl.on.focus .knob { box-shadow: 0 0 0 0.45vh #fff, 0 1.4vh 3vh rgba(0,0,0,0.5); }
 
+/* Hinweis, wenn Home Assistant noch nicht eingerichtet ist */
+.note {
+  display: inline-flex; align-items: center; vertical-align: top; white-space: normal;
+  width: 78vh; min-height: 12vh; padding: 2vh 2.6vh; border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--glass-hi) 0%, rgba(255,255,255,0.02) 60%), var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line), 0 0.8vh 2vh rgba(0,0,0,0.28);
+  transition: transform 200ms cubic-bezier(.2,.7,.2,1), box-shadow 200ms;
+}
+.note-ico { width: 7vh; height: 7vh; flex: none; margin-right: 2.2vh; border-radius: 50%;
+  background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.note-ico svg { width: 3.8vh; height: 3.8vh; }
+.note-title { font-size: 2.2vh; font-weight: 500; margin-bottom: 0.6vh; }
+.note-text { font-size: 1.75vh; line-height: 2.4vh; color: #c3ccd8; }
+.note-text small { color: #ff8a80; font-size: 1.6vh; }
+.note.focus { transform: scale(1.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18), 0 0 0 0.45vh var(--accent), 0 1.4vh 3vh rgba(0,0,0,0.5); }
+
 /* ---------- Fußzeile ---------- */
 #hints { position: absolute; left: var(--side); right: var(--side); bottom: 2.6vh; font-size: 1.75vh; color: var(--muted); }
 #hints span { margin-right: 3vw; }

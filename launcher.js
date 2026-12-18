@@ -208,10 +208,15 @@
     }
   }
 
+  // haStatus: 'ok' | 'empty' (nicht verbunden oder keine Geräte) | 'error' | 'old' (Glasshouse zu alt)
   function loadHa(cb) {
-    if (!settings.showHa || !GH.ha) { data.ha = []; return cb(); }
+    data.ha = [];
+    if (!settings.showHa) return cb();
+    if (!GH.ha) { data.haStatus = 'old'; return cb(); }
     GH.ha.entities((err, list) => {
       data.ha = !err && list ? list : [];
+      data.haStatus = err ? 'error' : (data.ha.length ? 'ok' : 'empty');
+      data.haError = err ? (err.message || String(err)) : '';
       cb();
     });
   }
@@ -375,7 +380,37 @@
   }
 
   function haRow() {
-    return makeRow('ha', 'Zuhause', data.ha.map(haCell), 'OK schaltet · CH +/− stellt ein');
+    if (data.ha.length) return makeRow('ha', 'Zuhause', data.ha.map(haCell), 'OK schaltet · CH +/− stellt ein');
+    return makeRow('ha', 'Zuhause', [haSetupCell()], 'Home Assistant');
+  }
+
+  // Statt die Reihe stumm auszublenden: sagen, was fehlt und wo man es einrichtet.
+  const HA_SETUP = {
+    empty: ['Noch keine Geräte',
+      'Im Glasshouse-Dashboard → Tab „Home Assistant“: erst „Connect to Home Assistant“ (Adresse + Token), ' +
+      'dann unter „Home Assistant control bar“ Geräte hinzufügen. Sie erscheinen dann hier.'],
+    error: ['Home Assistant nicht erreichbar',
+      'Glasshouse bekommt keine Antwort. Verbindung im Dashboard → „Home Assistant“ prüfen.'],
+    old: ['Glasshouse zu alt',
+      'Diese Glasshouse-Version kennt noch keine Home-Assistant-Daten für Launcher. Bitte Glasshouse aktualisieren.']
+  };
+
+  function haSetupCell() {
+    const info = HA_SETUP[data.haStatus] || HA_SETUP.empty;
+    const el = document.createElement('div');
+    el.className = 'note';
+    el.innerHTML = '<div class="note-ico">' + icon('home') + '</div><div class="note-body">' +
+      '<div class="note-title">' + esc(info[0]) + '</div><div class="note-text">' + esc(info[1]) +
+      (data.haStatus === 'error' && data.haError ? '<br><small>' + esc(data.haError) + '</small>' : '') +
+      '</div></div>';
+    return {
+      key: 'ha:setup',
+      el: el,
+      open: () => {
+        toast('Wird erneut geprüft…');
+        refreshHa();
+      }
+    };
   }
 
   function build() {
@@ -429,8 +464,7 @@
     if (!settings.showHa || !GH.ha || covered) return;
     loadHa(() => {
       const idx = rows.findIndex((r) => r.id === 'ha');
-      if (idx === -1 && !data.ha.length) return;
-      if (idx === -1 || !data.ha.length) return build();
+      if (idx === -1) return build();
       const row = rows[idx];
       const fresh = haRow();
       row.el.parentNode.replaceChild(fresh.el, row.el);
@@ -454,7 +488,7 @@
     });
     rowIdx = r;
     row.col = c;
-    $('hint-step').classList.toggle('hidden', row.id !== 'ha');
+    $('hint-step').classList.toggle('hidden', row.id !== 'ha' || !data.ha.length);
     if (scroll !== false) {
       scrollTrack(row);
       scrollRows();
