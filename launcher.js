@@ -27,6 +27,7 @@
     haRow: 'afterApps', // Zuhause-Reihe: 'afterApps', 'first', 'last' oder 'off'
     moreApps: 'end',
     tileSize: 'm',
+    pixShape: 'dots',
     saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
     haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
@@ -562,7 +563,33 @@
   // Bei jedem Wechsel setzen sich die Pixel in zufälliger Reihenfolge zusammen.
 
   const PIX_N = 28, PIX_CELL = 12, PIX_GAP = 2, PIX_RES = 420;
-  let pixKey = '', pixFrame = 0;
+  let pixKey = '', pixFrame = 0, pixFrom = 0, sweepTimer = 0, shineDirty = false;
+  // Weiße Kopie des fertigen Logos für den Lichtstreif, nur wenn er gleich läuft.
+  function shineCopy() {
+    if (!shineDirty) return;
+    shineDirty = false;
+    const cv = $('pix'), sh = $('pixshine'), gs = sh.getContext('2d');
+    gs.clearRect(0, 0, sh.width, sh.height);
+    gs.drawImage(cv, 0, 0);
+    gs.globalCompositeOperation = 'source-in';
+    gs.fillStyle = '#fff';
+    gs.fillRect(0, 0, sh.width, sh.height);
+    gs.globalCompositeOperation = 'source-over';
+  }
+  // Lichtstreif: alle 11 s einmal über das Logo; beim Laden öfter.
+  function pixSweepSoon(ms) {
+    clearTimeout(sweepTimer);
+    sweepTimer = setTimeout(() => {
+      const sh = $('pixshine');
+      if (!covered && !document.hidden && !document.body.classList.contains('idle') && !document.body.classList.contains('lowpower') && performance.now() - pixLastAt > 1000) {
+        shineCopy();
+        sh.classList.remove('sweep');
+        void sh.offsetWidth; // Animation neu starten
+        sh.classList.add('sweep');
+      }
+      pixSweepSoon(launching ? 2600 : 11000);
+    }, ms);
+  }
 
   function pixGlyph(name) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" ' +
@@ -637,6 +664,8 @@
     const N = fine ? (wide > 3 ? 84 : wide > 1.6 ? 64 : 44) : (wide > 3 ? 56 : wide > 1.6 ? 42 : PIX_N);
     const side = Math.max(w, h) * 1.08, ox = (x0 + x1 + 1) / 2 - side / 2, oy = (y0 + y1 + 1) / 2 - side / 2, cs = side / N;
     const tint = lighter(base);
+    const plateMax = Math.max(pr, pg, pb);
+    const appTint = plate && pn && plateMax > 60 && (plateMax - Math.min(pr, pg, pb)) / plateMax > 0.35 ? liftC([pr, pg, pb]) : null;
     const out = [];
     for (let cy = 0; cy < N; cy++) {
       for (let cx = 0; cx < N; cx++) {
@@ -655,17 +684,33 @@
             if (!pn || off(p) > farthest * 0.6) { kn++; kr += px[p * 4]; kg += px[p * 4 + 1]; kb += px[p * 4 + 2]; }
           }
         }
-        if (!on || on < all * 0.4 || (pn && !kn)) continue; // nur Kantenglättung: weglassen
-        let col = kn ? [Math.round(kr / kn), Math.round(kg / kn), Math.round(kb / kn)] : [Math.round(r / on), Math.round(gg / on), Math.round(bb / on)];
-        if (Math.max(col[0], col[1], col[2]) < 70) col = tint; // dunkles Logo sichtbar machen
-        out.push([cx, cy, col[0], col[1], col[2]]);
+        const cov = on / all;
+        if (!on || cov < 0.12) continue;
+        // Zellen nur aus Kantenglättung bekommen später die Farbe eines Nachbarn.
+        let col = kn ? [Math.round(kr / kn), Math.round(kg / kn), Math.round(kb / kn)] : pn ? null : [Math.round(r / on), Math.round(gg / on), Math.round(bb / on)];
+        if (col && Math.max(col[0], col[1], col[2]) < 70) col = tint; // dunkles Logo sichtbar machen
+        // Weißes Logo auf farbiger Kachel (nach Dots): in der Farbe der App, auf Schwarz.
+        if (col && appTint) {
+          const l = (0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]) / 255, mx = Math.max(col[0], col[1], col[2]);
+          if (l > 0.45 && (mx - Math.min(col[0], col[1], col[2])) / mx < 0.35) col = appTint.map((v) => Math.round((v * 0.72 + 0.28) * 255 * Math.min(1, l * 1.05)));
+        }
+        out.push([cx, cy, col ? col[0] : -1, col ? col[1] : 0, col ? col[2] : 0, Math.min(1, cov)]);
       }
     }
+    // Kantenzellen: Farbe vom Nachbarn mit Kern, sonst weg.
+    const at = {};
+    out.forEach((q) => { at[q[0] + ',' + q[1]] = q; });
+    const NB = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
+    out.forEach((q) => {
+      if (q[2] >= 0) return;
+      for (let k = 0; k < NB.length; k++) {
+        const o = at[(q[0] + NB[k][0]) + ',' + (q[1] + NB[k][1])];
+        if (o && o[2] >= 0) { q[2] = o[2]; q[3] = o[3]; q[4] = o[4]; return; }
+      }
+    });
     // Einzelne Punkte ohne Nachbarn sind Staub aus Schattierungen im Icon.
-    const has = {};
-    out.forEach((q) => { has[q[0] + ',' + q[1]] = 1; });
-    const res = out.filter((q) => has[(q[0] - 1) + ',' + q[1]] || has[(q[0] + 1) + ',' + q[1]] || has[q[0] + ',' + (q[1] - 1)] || has[q[0] + ',' + (q[1] + 1)]);
-    if (res.length < Math.max(6, N * N * 0.02)) return null;
+    const res = out.filter((q) => q[2] >= 0 && (at[(q[0] - 1) + ',' + q[1]] || at[(q[0] + 1) + ',' + q[1]] || at[q[0] + ',' + (q[1] - 1)] || at[q[0] + ',' + (q[1] + 1)]));
+    if (res.filter((q) => q[5] >= 0.4).length < Math.max(6, N * N * 0.02)) return null;
     res.n = N;
     return res;
   }
@@ -693,7 +738,7 @@
             if (dx * dx + dy * dy > r0 * r0) continue;
           }
           let col = kind === 'glyph' ? tint : [px[i], px[i + 1], px[i + 2]];
-          out.push([x, y, col[0], col[1], col[2]]);
+          out.push([x, y, col[0], col[1], col[2], 1]);
         }
       }
       const res = out;
@@ -734,32 +779,66 @@
       const g = cv.getContext('2d');
       cancelAnimationFrame(pixFrame);
       if (!cells || !cells.length) { g.clearRect(0, 0, cv.width, cv.height); return; }
-      for (let i = cells.length - 1; i > 0; i--) { // zufällige Reihenfolge
-        const j = Math.floor(Math.random() * (i + 1));
-        const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
-      }
+      const dots = settings.pixShape !== 'squares';
+      if (!dots) cells = cells.filter((q) => q[5] === undefined || q[5] >= 0.4);
+      // Aufbau als Welle (nach Dots): von der Seite her, aus der der Fokus kam.
+      const N = cells.n || PIX_N;
+      const ox = pixFrom < 0 ? -2 : pixFrom > 0 ? N + 2 : N / 2, oy = pixFrom ? N * 0.75 : N + 2;
+      cells.sort((p, q) => ((p[0] - ox) * (p[0] - ox) + (p[1] - oy) * (p[1] - oy)) - ((q[0] - ox) * (q[0] - ox) + (q[1] - oy) * (q[1] - oy)));
       // Ganzzahlige Pixel in hoher Auflösung, damit die Kanten scharf bleiben.
       // So groß wie angezeigt (38vh), beim App-Start anderthalbmal so groß.
-      const N = cells.n || PIX_N, res = PIX_RES * (fine ? 1.5 : 1) * Math.max(1, window.innerHeight / 1080);
+      const res = PIX_RES * (fine ? 1.5 : 1) * Math.max(1, window.innerHeight / 1080);
       const pitch = Math.max(4, Math.round(res / N)), size = N * pitch;
-      if (cv.width !== size) { cv.width = size; cv.height = size; }
+      const sh = $('pixshine'), gs = sh.getContext('2d');
+      if (cv.width !== size) { cv.width = size; cv.height = size; sh.width = size; sh.height = size; }
+      sh.classList.remove('sweep');
+      shineDirty = false;
+      gs.clearRect(0, 0, size, size);
       const s = pitch - Math.max(1, Math.round(pitch * PIX_GAP / PIX_CELL));
+      const rMax = pitch * 0.5;
       // Beim schnellen Blättern sofort ganz zeichnen statt die Animation neu zu starten.
-      const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 420;
+      const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 480;
       pixLastAt = t0;
       const shine = Math.max(1, Math.round(pitch / 4));
       let drawn = 0;
       g.clearRect(0, 0, cv.width, cv.height);
-      const step = (now) => {
-        const upto = dur ? Math.min(cells.length, Math.ceil(cells.length * (now - t0) / dur)) : cells.length;
-        for (; drawn < upto; drawn++) {
-          const c = cells[drawn], x = c[0] * pitch, y = c[1] * pitch;
-          g.fillStyle = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
-          g.fillRect(x, y, s, s);
-          g.fillStyle = 'rgba(255,255,255,0.13)'; // LED-Glanz
-          g.fillRect(x, y, s, shine);
+      // Punkte gleicher Farbe in einem Pfad: viel schneller als jeder einzeln.
+      const paint = (ctx, from, to) => {
+        const groups = {};
+        for (let i = from; i < to; i++) {
+          const c = cells[i], k = 'rgb(' + (c[2] & 248) + ',' + (c[3] & 248) + ',' + (c[4] & 248) + ')';
+          (groups[k] || (groups[k] = [])).push(c);
         }
-        if (drawn < cells.length) pixFrame = requestAnimationFrame(step);
+        Object.keys(groups).forEach((k) => {
+          ctx.fillStyle = k;
+          ctx.beginPath();
+          groups[k].forEach((c) => {
+            const cov = c[5] === undefined ? 1 : c[5];
+            const r = rMax * Math.max(0.35, Math.min(1, Math.sqrt(cov) * 1.05));
+            const x = c[0] * pitch + pitch / 2, y = c[1] * pitch + pitch / 2;
+            ctx.moveTo(x + r, y);
+            ctx.arc(x, y, r, 0, 6.2832);
+          });
+          ctx.fill();
+        });
+      };
+      const step = (now) => {
+        const upto = dur ? Math.max(drawn, Math.min(cells.length, Math.ceil(cells.length * (now - t0) / dur))) : cells.length;
+        if (dots) paint(g, drawn, upto);
+        else {
+          for (let i = drawn; i < upto; i++) {
+            const c = cells[i], x = c[0] * pitch, y = c[1] * pitch;
+            g.fillStyle = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
+            g.fillRect(x, y, s, s);
+            g.fillStyle = 'rgba(255,255,255,0.13)'; // LED-Glanz
+            g.fillRect(x, y, s, shine);
+          }
+        }
+        drawn = upto;
+        if (drawn < cells.length) { pixFrame = requestAnimationFrame(step); return; }
+        // Fertig: Der Lichtstreif zieht gleich einmal darüber (Kopie erst dann).
+        shineDirty = true;
+        pixSweepSoon(1200);
       };
       pixFrame = requestAnimationFrame(step);
     };
@@ -883,6 +962,8 @@
     // Kommt der Chip nicht mit, wird das Bild kleiner statt langsamer.
     if (gap < 400 && !launching) { W.seen++; if (gap > 26) W.slow++; }
     if (W.seen >= 120) {
+      // Schon in der kleinsten Stufe zu langsam: Atmen und Lichtstreif des Logos abschalten.
+      if (W.slow > 36 && W.size === W.sizes.length - 1) document.body.classList.add('lowpower');
       if (W.slow > 36 && W.size < W.sizes.length - 1) {
         W.size++;
         const cv = $('waves');
@@ -947,6 +1028,8 @@
     launching = a.id;
     setText('launchmsg', a.title + ' wird geöffnet …');
     showPixel(item, true);
+    $('ripples').style.setProperty('--rip', lighter(glowRgb).join(','));
+    pixSweepSoon(900);
     document.body.classList.add('launching');
     clearLaunchTimers();
     const viaGlasshouse = () => GH.open('app', a.id, launchFailed(a));
@@ -984,7 +1067,7 @@
     launching = null;
     document.body.classList.remove('launching');
     pixKey = '';
-    if (!pixOn()) { const cv = $('pix'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+    if (!pixOn()) { ['pix', 'pixshine'].forEach((id) => { const cv = $(id); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }); }
     else { const it = current(); if (it) showPixel(it); }
   }
 
@@ -1826,10 +1909,10 @@
     if (e.keyCode !== 13 && okTimer) { clearTimeout(okTimer); okTimer = null; okItem = null; }
     const it = current();
     switch (e.keyCode) {
-      case 37: moveCol(-1); break;
-      case 39: moveCol(1); break;
-      case 38: moveRow(-1); break;
-      case 40: moveRow(1); break;
+      case 37: pixFrom = -1; moveCol(-1); break;
+      case 39: pixFrom = 1; moveCol(1); break;
+      case 38: pixFrom = 0; moveRow(-1); break;
+      case 40: pixFrom = 0; moveRow(1); break;
       case 13:                                             // OK; bei Sendern zählt erst das Loslassen
         if (!it) break;
         if (!it.hold) { it.open(); break; }

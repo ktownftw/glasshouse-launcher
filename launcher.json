@@ -99,6 +99,35 @@
       "default": "pixel"
     },
     {
+      "key": "pixShape",
+      "type": "select",
+      "label": {
+        "en": "Top right · Pixel shape",
+        "de": "Oben rechts · Pixel-Form"
+      },
+      "help": {
+        "en": "Round dots that grow with the logo, or square LEDs.",
+        "de": "Runde Punkte, die der Form des Logos folgen, oder eckige LEDs."
+      },
+      "options": [
+        {
+          "value": "dots",
+          "label": {
+            "en": "Dots",
+            "de": "Punkte"
+          }
+        },
+        {
+          "value": "squares",
+          "label": {
+            "en": "Squares",
+            "de": "Quadrate"
+          }
+        }
+      ],
+      "default": "dots"
+    },
+    {
       "key": "tileSize",
       "type": "select",
       "label": {

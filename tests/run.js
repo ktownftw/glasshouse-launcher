@@ -252,6 +252,7 @@ async function launching(b) {
   check('startet über den App-Manager ohne Ladebildschirm', await p.ev(() => __luna.length === 1 && __luna[0].indexOf('applicationManager/launch') !== -1 && __luna[0].indexOf('"noSplash":true') !== -1 && __luna[0].indexOf('"id":"netflix"') !== -1), await p.ev(() => __luna));
   await p.waitForTimeout(300);
   check('Startbild in feinem, scharfem Raster', await p.ev(() => { const w = document.getElementById('pix').width; return w >= 600 && w % 44 === 0; }), await p.ev(() => document.getElementById('pix').width));
+  check('Wellenringe beim Start in der App-Farbe', await p.ev(() => getComputedStyle(document.getElementById('ripples')).display === 'block' && document.getElementById('ripples').style.getPropertyValue('--rip') !== ''));
   check('Pixel-Logo in der Mitte, Rest gedimmt', await p.ev(() => document.body.classList.contains('launching') && document.getElementById('launchmsg').textContent === 'Netflix wird geöffnet …'));
   await p.clock.runFor(2000); await p.waitForTimeout(50);
   check('kein doppelter Start über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') === -1));
@@ -276,13 +277,13 @@ async function launching(b) {
   await p.ev(() => { window.Glasshouse.open = (k, id, cb) => cb(new Error('nicht installiert')); });
   await p.key('Enter'); await p.settle();
   check('Fehler: Meldung statt Startbild', await p.ev(() => !document.body.classList.contains('launching') && document.getElementById('toast').textContent.indexOf('Netflix ließ sich nicht öffnen') === 0), await p.ev(() => document.getElementById('toast').textContent));
-  check('Logo aus Kachel mit Verlauf ausgeschnitten, Foto bleibt Kachel', await p.evaluate(async () => {
+  check('Logo aus Kachel mit Verlauf ausgeschnitten, in App-Farbe; Foto bleibt Kachel', await p.evaluate(async () => {
     const svg = (body) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">' + body + '</svg>');
     const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
     const grad = await load(svg('<defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f107a3"/></linearGradient></defs><rect width="256" height="256" fill="url(#g)"/><path d="M90 70 L190 128 L90 186 Z" fill="#fff"/>'));
     const photo = await load(svg('<filter id="n"><feTurbulence baseFrequency="0.03" numOctaves="4"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"/></filter><rect width="256" height="256" filter="url(#n)"/>'));
     const a = __launcherTest.cutLogo(grad, false), f = __launcherTest.cutLogo(grad, true);
-    const white = a && a.filter((c) => c[2] > 200 && c[3] > 200 && c[4] > 200).length > a.length * 0.95;
+    const white = a && a.filter((c) => c[2] > c[3] + 40 && c[4] > c[3] + 40).length > a.length * 0.9; // lila wie die Kachel
     return !!(a && white && a.n === 28 && f && f.n === 44 && __launcherTest.cutLogo(photo, false) === null);
   }));
   check('zwei Farben aus einem zweifarbigen Icon', await p.evaluate(() => new Promise((res) => {
@@ -329,6 +330,30 @@ async function cards(b) {
     return w.height < innerHeight * 0.13 && w.width < innerHeight * 0.17 && c.right <= i.left + 1;
   }));
   await xs.close();
+  const sq = await launch(b, { store: { pixShape: 'squares' } });
+  await sq.clock.runFor(1500); await sq.waitForTimeout(300);
+  const shapes = await sq.ev(() => {
+    const cv = document.getElementById('pix'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i] < 255) n++;
+    return n;
+  });
+  await sq.close();
+  const dt = await launch(b);
+  await dt.clock.runFor(1500); await dt.waitForTimeout(300);
+  const round = await dt.ev(() => {
+    const cv = document.getElementById('pix'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i] < 255) n++;
+    return n;
+  });
+  check('Pixel-Form: Punkte (runde Kanten) bzw. Quadrate', round > shapes * 3, { punkte: round, quadrate: shapes });
+  await dt.clock.runFor(2000); await dt.waitForTimeout(200);
+  check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await dt.ev(() => {
+    const sh = document.getElementById('pixshine'), d = sh.getContext('2d').getImageData(0, 0, sh.width, sh.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
+    return n > 500 && sh.classList.contains('sweep');
+  }));
+  check('keine Fehler', !dt.errors.length, dt.errors);
+  await dt.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
   check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
   await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));

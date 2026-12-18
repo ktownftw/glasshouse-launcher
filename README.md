@@ -27,6 +27,10 @@ Bedienung mit Pfeiltasten, Enter und Esc).
   Schafft der Chip es nicht, wird das Bild kleiner statt langsamer; ohne WebGL bleibt das Bild.
 - **Pixel-Logo:** Das Logo wird von den Rändern aus aus seiner Kachel geschnitten, auch bei
   Verläufen; Bilder, die die Kachel füllen, bleiben Kachel. Beim App-Start in feinerem Raster.
+  Runde Punkte, deren Größe der Form folgt (oder eckige LEDs), weiße Logos in der Farbe der App,
+  Aufbau als Welle aus der Richtung des Fokus, langsames Atmen und ein Lichtstreif alle paar
+  Sekunden. Beim App-Start laufen Wellenringe vom Logo aus. Kommt der Grafikchip mit den
+  Seidenwellen nicht mehr mit, schalten sich Atmen und Lichtstreif ab.
 - **Schneemodus:** Flocken und Schneekristalle fallen über den Bildschirm, unten wächst eine
   Schneedecke. Aus, im Dezember (Standard), wenn es draußen schneit (laut Wetter) oder immer.
   Läuft als CSS-Animation auf dem Grafikchip und pausiert, solange eine App läuft.
@@ -124,6 +128,10 @@ Ein paar Ideen stammen aus [Silk](https://github.com/alharethh/glasshouse-silk) 
 Vorberechnen der Icons im Hintergrund, das sofortige Erkennen per `visibilitychange`, das
 Ausschneiden der Logos von den Rändern aus und die Live-Demo. Der Shader der Seidenwellen ist
 aus Silk übernommen.
+
+Aus [Dots](https://github.com/alharethh/glasshouse-dots), ebenfalls von alharethh (MIT-Lizenz),
+stammen die Ideen für das Pixel-Logo: Punkte, deren Größe der Abdeckung folgt, weiße Logos in
+der App-Farbe, der Aufbau als Welle, Atmen, Lichtstreif und die Wellenringe beim App-Start.
 
 ## Live-Demo
 
