@@ -208,6 +208,13 @@ async function pixel(b) {
   check('Karte „Zuletzt geöffnet“ weicht dem Logo', await p.ev(() => document.getElementById('recent').classList.contains('hidden')));
   await p.key('ArrowDown'); await p.waitForTimeout(600);
   check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
+  const subs = [];
+  for (let r = 0; r < 4; r++) {
+    for (let i = 0; i < 6; i++) { subs.push(await p.ev(() => document.getElementById('sub').textContent)); await p.key('ArrowRight'); }
+    await p.key('ArrowDown');
+  }
+  const bad = subs.filter((t) => /\bOK\b|CH \+/.test(t));
+  check('keine Bedienhinweise auf der Bühne (' + subs.length + ' Elemente)', !bad.length, bad);
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
   const q = await launch(b, { store: { pixel: false } });

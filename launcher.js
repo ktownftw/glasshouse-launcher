@@ -641,7 +641,7 @@
           return (isPage ? 'Webseite · ' : 'App ') + (list.indexOf(item) + 1) + ' von ' + list.length;
         },
         title: a.title,
-        sub: isPage ? 'Öffnet im gewählten Browser' : '',
+        sub: '',
         iconUrl: a.icon || null,
         colour: a.icon ? null : tint,
         pix: isPage ? 'web' : null,
@@ -668,7 +668,7 @@
     el.innerHTML = '<div class="fb">' + icon('home') + '</div>';
     return {
       key: 'lghome', el: el,
-      hero: { eyebrow: 'System', title: 'LG Home', sub: 'Öffnet den Startbildschirm von LG · auch mit der roten Taste', colour: [190, 30, 75], pix: 'home' },
+      hero: { eyebrow: 'System', title: 'LG Home', sub: '', colour: [190, 30, 75], pix: 'home' },
       open: () => GH.lgHome(done)
     };
   }
@@ -692,7 +692,7 @@
         eyebrow: 'Eingang' + (hdmi ? ' · HDMI ' + i.port : i.tuner ? ' · TV-Empfang' : ''),
         pix: ic,
         title: i.title,
-        sub: i.unused ? 'Hier ist gerade nichts angeschlossen' : 'OK schaltet auf diesen Eingang'
+        sub: i.unused ? 'Hier ist gerade nichts angeschlossen' : ''
       },
       open: opener('input', i.id)
     };
@@ -704,8 +704,7 @@
     const fav = tuner && tvFavs.indexOf(c.id) !== -1;
     const cls = (c.playable === false ? 'dim' : '') + (fav ? ' fav' : '');
     const state = (c.logo ? c.number : '') + (fav ? (c.logo ? ' ' : '') + '★' : '');
-    const base = c.locked ? 'Mit PIN geschützt' : c.playable === false ? 'Gerade nicht abspielbar' : (c.radio ? 'Radio · OK spielt ab' : 'OK schaltet ein');
-    const holdText = fav ? 'OK lang: aus Favoriten entfernen' : 'OK lang: als Favorit merken';
+    const base = c.locked ? 'Mit PIN geschützt' : c.playable === false ? 'Gerade nicht abspielbar' : (c.radio ? 'Radio' : '');
     return {
       key: kind + ':' + c.id,
       el: pill(cls, dot, c.title, state),
@@ -714,7 +713,7 @@
         pixText: c.logo ? null : String(c.number).slice(0, 3),
         pixBg: [40, 70, 140],
         title: c.title,
-        sub: tuner ? base + ' · ' + holdText : base,
+        sub: base,
         hint: tuner ? 'OK lang: Favorit' : '',
         iconUrl: c.logo || null
       },
@@ -747,8 +746,7 @@
         eyebrow: 'Sender · TV',
         pix: toAll ? 'list' : 'star',
         title: toAll ? 'Alle Sender' : 'Nur Favoriten',
-        sub: toAll ? 'Zeigt alle ' + n + ' Sender. Dort mit langem OK Favoriten markieren.'
-          : 'Zeigt wieder nur deine ' + n + ' Favoriten.',
+        sub: toAll ? n + ' Sender' : n + ' Favoriten',
         hint: ''
       },
       open: () => {
@@ -805,10 +803,7 @@
     const isLight = e.domain === 'light' && e.rgb && e.rgb.length === 3 && e.colorMode !== 'color_temp';
     const el = pill((e.active ? 'on' : '') + (e.error ? ' err' : ''), icon(HA_ICON[e.domain] || 'home'), e.name || e.id, state);
     if (e.active && isLight) el.style.setProperty('--dot', 'rgb(' + e.rgb.join(',') + ')');
-    const verb = e.readOnly ? 'Nur Anzeige'
-      : e.domain === 'scene' || e.domain === 'script' ? 'OK aktiviert'
-      : e.domain === 'camera' ? 'OK zeigt das Bild'
-      : 'OK schaltet';
+    const verb = e.readOnly ? 'Nur Anzeige' : '';
     return {
       key: 'ha:' + e.id,
       el: el,
@@ -816,7 +811,7 @@
         eyebrow: 'Zuhause · ' + (HA_KIND[e.domain] || 'Gerät'),
         pix: HA_ICON[e.domain] || 'home',
         title: e.name || e.id,
-        sub: [state, verb, e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''].filter(Boolean).join(' · '),
+        sub: [state, verb].filter(Boolean).join(' · '),
         colour: e.active ? (isLight ? e.rgb : [255, 184, 107]) : [110, 130, 165],
         hint: e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''
       },
