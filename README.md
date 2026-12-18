@@ -50,10 +50,15 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 
 ## Im Dashboard einstellbar (Home → Home customisation)
 
-Akzentfarbe, Hintergrundbild, 24-Stunden-Uhr, Wetter, Farbschein, zuletzt geöffnete App,
-Sender-Reihe (Tuner/IPTV/aus), Eingänge, Home Assistant und Position seiner Reihe,
-Ordner „Weitere Apps“ (Standard: hinter den Apps), Icon-Größe, Einbrennschutz (aus/3/10 Min.),
-Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit, Pixel-Logo, Hintergrundbild, Schneemodus, Board, Schlagzeilen, Akku.
+Akzentfarbe unter Farben, dazu 17 Einstellungen, nach Bildschirmbereich sortiert:
+
+- **Oben:** 24-Stunden-Uhr, Wetter, Board aus Home Assistant, Schlagzeilen, Akku der
+  Fernbedienung, oben rechts (Pixel-Logo, zuletzt geöffnete App oder nichts).
+- **Reihen:** Größe der App-Kacheln, Ordner „Weitere Apps“ (Standard: hinter den Apps),
+  Zuhause (unter den Apps, ganz oben, ganz unten, aus), Zuhause nach Tageszeit sortieren,
+  Eingänge, Sender (Tuner, IPTV, aus).
+- **Aussehen:** Hintergrundbild, Farbschein, Schneemodus, Nachtmodus (aus, ab 21, 22, 23 Uhr),
+  Einbrennschutz (aus, nach 3 oder 10 Minuten).
 
 TV-Favoriten und die eigene App-Reihenfolge werden am Fernseher festgelegt und im Launcher gespeichert.
 

@@ -9,8 +9,8 @@
       "key": "clock24",
       "type": "toggle",
       "label": {
-        "en": "24-hour clock",
-        "de": "24-Stunden-Uhr"
+        "en": "Top · 24-hour clock",
+        "de": "Oben · 24-Stunden-Uhr"
       },
       "default": true
     },
@@ -18,157 +18,92 @@
       "key": "showWeather",
       "type": "toggle",
       "label": {
-        "en": "Show weather",
-        "de": "Wetter anzeigen"
-      },
-      "default": true
-    },
-    {
-      "key": "glow",
-      "type": "toggle",
-      "label": {
-        "en": "Colour glow of the focused app",
-        "de": "Farbschein der App im Fokus"
+        "en": "Top · Weather",
+        "de": "Oben · Wetter"
       },
       "help": {
-        "en": "The background takes on the colour of the app's icon.",
-        "de": "Der Hintergrund leuchtet in der Farbe des App-Icons."
+        "en": "From Glasshouse Home's weather setting.",
+        "de": "Aus der Wetter-Einstellung von Glasshouse Home."
       },
       "default": true
     },
     {
-      "key": "showRecent",
+      "key": "showBoard",
       "type": "toggle",
       "label": {
-        "en": "Show last opened app",
-        "de": "Zuletzt geöffnete App zeigen"
+        "en": "Top · Home Assistant board",
+        "de": "Oben · Board aus Home Assistant"
+      },
+      "help": {
+        "en": "Shown when the board is set up in Glasshouse Home.",
+        "de": "Erscheint, wenn das Board in Glasshouse Home eingerichtet ist."
       },
       "default": true
     },
     {
-      "key": "channels",
+      "key": "showNews",
+      "type": "toggle",
+      "label": {
+        "en": "Top · Headlines",
+        "de": "Oben · Schlagzeilen"
+      },
+      "help": {
+        "en": "Shown when the news strip is set up in Glasshouse Home.",
+        "de": "Erscheinen, wenn die Nachrichtenleiste in Glasshouse Home eingerichtet ist."
+      },
+      "default": true
+    },
+    {
+      "key": "showBattery",
+      "type": "toggle",
+      "label": {
+        "en": "Top · Remote battery",
+        "de": "Oben · Akku der Fernbedienung"
+      },
+      "help": {
+        "en": "Under the date, when Glasshouse Home shows the remote's battery.",
+        "de": "Unter dem Datum, wenn Glasshouse Home den Akku der Fernbedienung anzeigt."
+      },
+      "default": true
+    },
+    {
+      "key": "corner",
       "type": "select",
       "label": {
-        "en": "Channel row",
-        "de": "Sender-Reihe"
-      },
-      "help": {
-        "en": "Which channels to show as a row.",
-        "de": "Welche Sender als Reihe gezeigt werden."
+        "en": "Top right",
+        "de": "Oben rechts"
       },
       "options": [
         {
-          "value": "iptv",
+          "value": "pixel",
           "label": {
-            "en": "IPTV favourites",
-            "de": "IPTV-Favoriten"
+            "en": "Pixel logo of the focused item",
+            "de": "Pixel-Logo des gewählten Elements"
           }
         },
         {
-          "value": "tuner",
+          "value": "recent",
           "label": {
-            "en": "TV channels (tuner)",
-            "de": "TV-Sender (Tuner)"
+            "en": "Last opened app",
+            "de": "Zuletzt geöffnete App"
           }
         },
         {
           "value": "off",
           "label": {
-            "en": "Off",
-            "de": "Aus"
+            "en": "Nothing",
+            "de": "Nichts"
           }
         }
       ],
-      "default": "tuner"
-    },
-    {
-      "key": "showInputs",
-      "type": "toggle",
-      "label": {
-        "en": "Show inputs",
-        "de": "Eingänge anzeigen"
-      },
-      "default": true
-    },
-    {
-      "key": "showHa",
-      "type": "toggle",
-      "label": {
-        "en": "Show Home Assistant",
-        "de": "Home Assistant anzeigen"
-      },
-      "default": true
-    },
-    {
-      "key": "haRow",
-      "type": "select",
-      "label": {
-        "en": "Home Assistant row",
-        "de": "Position der Home-Assistant-Reihe"
-      },
-      "options": [
-        {
-          "value": "afterApps",
-          "label": {
-            "en": "Below the apps",
-            "de": "Unter den Apps"
-          }
-        },
-        {
-          "value": "first",
-          "label": {
-            "en": "At the top",
-            "de": "Ganz oben"
-          }
-        },
-        {
-          "value": "last",
-          "label": {
-            "en": "At the bottom",
-            "de": "Ganz unten"
-          }
-        }
-      ],
-      "default": "afterApps"
-    },
-    {
-      "key": "moreApps",
-      "type": "select",
-      "label": {
-        "en": "\"More apps\" folder",
-        "de": "Ordner „Weitere Apps“"
-      },
-      "options": [
-        {
-          "value": "row",
-          "label": {
-            "en": "Own row",
-            "de": "Eigene Reihe"
-          }
-        },
-        {
-          "value": "end",
-          "label": {
-            "en": "After the apps",
-            "de": "Hinter den Apps"
-          }
-        },
-        {
-          "value": "hide",
-          "label": {
-            "en": "Hide",
-            "de": "Ausblenden"
-          }
-        }
-      ],
-      "default": "end"
+      "default": "pixel"
     },
     {
       "key": "tileSize",
       "type": "select",
       "label": {
-        "en": "Tile size",
-        "de": "Kachelgröße"
+        "en": "Rows · App tile size",
+        "de": "Reihen · Größe der App-Kacheln"
       },
       "options": [
         {
@@ -196,120 +131,148 @@
       "default": "m"
     },
     {
-      "key": "saver",
+      "key": "moreApps",
       "type": "select",
       "label": {
-        "en": "Burn-in protection",
-        "de": "Einbrennschutz"
-      },
-      "help": {
-        "en": "After a while without input, hide everything but the wallpaper and a dimmed clock that moves every minute. Recommended for OLED.",
-        "de": "Nach einer Weile ohne Bedienung alles ausblenden bis auf Hintergrund und eine gedimmte Uhr, die jede Minute wandert. Für OLED empfohlen."
+        "en": "Rows · “More apps” folder",
+        "de": "Reihen · Ordner „Weitere Apps“"
       },
       "options": [
         {
-          "value": "off",
+          "value": "row",
           "label": {
-            "en": "Off",
-            "de": "Aus"
+            "en": "Own row",
+            "de": "Eigene Reihe"
           }
         },
         {
-          "value": "3",
+          "value": "end",
           "label": {
-            "en": "After 3 minutes",
-            "de": "Nach 3 Minuten"
+            "en": "After the apps",
+            "de": "Hinter den Apps"
           }
         },
         {
-          "value": "10",
+          "value": "hide",
           "label": {
-            "en": "After 10 minutes",
-            "de": "Nach 10 Minuten"
+            "en": "Hide",
+            "de": "Ausblenden"
           }
         }
       ],
-      "default": "3"
+      "default": "end"
     },
     {
-      "key": "night",
+      "key": "haRow",
       "type": "select",
       "label": {
-        "en": "Night mode",
-        "de": "Nachtmodus"
+        "en": "Rows · Home",
+        "de": "Reihen · Zuhause"
       },
       "help": {
-        "en": "Dims the glow and the background in the evening, until 6 am.",
-        "de": "Dämpft abends Farbschein und Hintergrund, bis 6 Uhr morgens."
+        "en": "The devices from the Home Assistant control bar.",
+        "de": "Die Geräte aus der Home-Assistant-Steuerleiste."
       },
       "options": [
+        {
+          "value": "afterApps",
+          "label": {
+            "en": "Under the apps",
+            "de": "Unter den Apps"
+          }
+        },
+        {
+          "value": "first",
+          "label": {
+            "en": "At the top",
+            "de": "Ganz oben"
+          }
+        },
+        {
+          "value": "last",
+          "label": {
+            "en": "At the bottom",
+            "de": "Ganz unten"
+          }
+        },
         {
           "value": "off",
           "label": {
             "en": "Off",
             "de": "Aus"
           }
-        },
-        {
-          "value": "21",
-          "label": {
-            "en": "From 9 pm",
-            "de": "Ab 21 Uhr"
-          }
-        },
-        {
-          "value": "22",
-          "label": {
-            "en": "From 10 pm",
-            "de": "Ab 22 Uhr"
-          }
-        },
-        {
-          "value": "23",
-          "label": {
-            "en": "From 11 pm",
-            "de": "Ab 23 Uhr"
-          }
         }
       ],
-      "default": "22"
+      "default": "afterApps"
     },
     {
       "key": "haSmart",
       "type": "toggle",
       "label": {
-        "en": "Sort Home by time of day",
-        "de": "Zuhause nach Tageszeit sortieren"
+        "en": "Rows · Home sorted by time of day",
+        "de": "Reihen · Zuhause nach Tageszeit sortieren"
       },
       "help": {
-        "en": "Moves matching scenes to the front: TV and film in the evening, night at night, morning in the morning (recognised by name).",
-        "de": "Rückt passende Szenen nach vorn: abends TV und Film, nachts Nacht, morgens Morgen (erkannt am Namen)."
+        "en": "Evening, night and morning scenes move to the front at their time.",
+        "de": "Abend-, Nacht- und Morgenszenen rücken zu ihrer Zeit nach vorn."
       },
       "default": true
     },
     {
-      "key": "pixel",
+      "key": "showInputs",
       "type": "toggle",
       "label": {
-        "en": "Pixel logo",
-        "de": "Pixel-Logo"
-      },
-      "help": {
-        "en": "Shows the selected item as pixel art in the top right. Replaces the 'Recently opened' card.",
-        "de": "Zeigt das gewählte Element oben rechts als Pixelbild. Ersetzt die Karte „Zuletzt geöffnet“."
+        "en": "Rows · Inputs",
+        "de": "Reihen · Eingänge"
       },
       "default": true
+    },
+    {
+      "key": "channels",
+      "type": "select",
+      "label": {
+        "en": "Rows · Channels",
+        "de": "Reihen · Sender"
+      },
+      "help": {
+        "en": "Hold OK on a TV channel to make it a favourite.",
+        "de": "Langes OK auf einem TV-Sender macht ihn zum Favoriten."
+      },
+      "options": [
+        {
+          "value": "tuner",
+          "label": {
+            "en": "TV channels (tuner)",
+            "de": "TV-Sender (Tuner)"
+          }
+        },
+        {
+          "value": "iptv",
+          "label": {
+            "en": "IPTV favourites",
+            "de": "IPTV-Favoriten"
+          }
+        },
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        }
+      ],
+      "default": "tuner"
     },
     {
       "key": "background",
       "type": "select",
       "label": {
-        "en": "Background",
-        "de": "Hintergrundbild"
+        "en": "Look · Background",
+        "de": "Aussehen · Hintergrundbild"
       },
       "help": {
-        "en": "“Own picture” uses the wallpaper set under Colours on the dashboard.",
-        "de": "„Eigenes Bild“ nimmt das Hintergrundbild, das im Dashboard unter Farben eingestellt ist."
+        "en": "“Own picture” is the wallpaper set under Colours.",
+        "de": "„Eigenes Bild“ ist das Hintergrundbild unter Farben."
       },
       "options": [
         {
@@ -365,15 +328,28 @@
       "default": "own"
     },
     {
+      "key": "glow",
+      "type": "toggle",
+      "label": {
+        "en": "Look · Colour glow",
+        "de": "Aussehen · Farbschein"
+      },
+      "help": {
+        "en": "The background takes on the colour of the app in focus.",
+        "de": "Der Hintergrund leuchtet in der Farbe der App im Fokus."
+      },
+      "default": true
+    },
+    {
       "key": "snow",
       "type": "select",
       "label": {
-        "en": "Snow",
-        "de": "Schneemodus"
+        "en": "Look · Snow",
+        "de": "Aussehen · Schneemodus"
       },
       "help": {
-        "en": "Lets it snow on the home screen; snow settles along the bottom.",
-        "de": "Lässt es auf dem Startbildschirm schneien; unten bleibt Schnee liegen."
+        "en": "Key 0 on the remote switches it on or off. A snowman appears once the snow lies deep.",
+        "de": "Taste 0 der Fernbedienung schaltet ihn an oder aus. Liegt genug Schnee, kommt ein Schneemann."
       },
       "options": [
         {
@@ -408,43 +384,83 @@
       "default": "december"
     },
     {
-      "key": "showBoard",
-      "type": "toggle",
+      "key": "night",
+      "type": "select",
       "label": {
-        "en": "Home Assistant board",
-        "de": "Board aus Home Assistant"
+        "en": "Look · Night mode",
+        "de": "Aussehen · Nachtmodus"
       },
       "help": {
-        "en": "Shown when the board is set up in Glasshouse Home.",
-        "de": "Erscheint, wenn das Board in Glasshouse Home eingerichtet ist."
+        "en": "Dims glow and background until 6 am.",
+        "de": "Dämpft Farbschein und Hintergrund bis 6 Uhr morgens."
       },
-      "default": true
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        },
+        {
+          "value": "21",
+          "label": {
+            "en": "From 9 pm",
+            "de": "Ab 21 Uhr"
+          }
+        },
+        {
+          "value": "22",
+          "label": {
+            "en": "From 10 pm",
+            "de": "Ab 22 Uhr"
+          }
+        },
+        {
+          "value": "23",
+          "label": {
+            "en": "From 11 pm",
+            "de": "Ab 23 Uhr"
+          }
+        }
+      ],
+      "default": "22"
     },
     {
-      "key": "showNews",
-      "type": "toggle",
+      "key": "saver",
+      "type": "select",
       "label": {
-        "en": "Headlines",
-        "de": "Schlagzeilen"
+        "en": "Look · Burn-in protection",
+        "de": "Aussehen · Einbrennschutz"
       },
       "help": {
-        "en": "Shown when the news strip is set up in Glasshouse Home.",
-        "de": "Erscheinen, wenn die Nachrichtenleiste in Glasshouse Home eingerichtet ist."
+        "en": "Without a key press, only the background and a moving clock stay.",
+        "de": "Ohne Tastendruck bleiben nur Hintergrund und eine wandernde Uhr."
       },
-      "default": true
-    },
-    {
-      "key": "showBattery",
-      "type": "toggle",
-      "label": {
-        "en": "Remote battery",
-        "de": "Akku der Fernbedienung"
-      },
-      "help": {
-        "en": "Shown under the date when Glasshouse Home shows the remote's battery.",
-        "de": "Erscheint unter dem Datum, wenn Glasshouse Home den Akku der Fernbedienung anzeigt."
-      },
-      "default": true
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "After 3 minutes",
+            "de": "Nach 3 Minuten"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "After 10 minutes",
+            "de": "Nach 10 Minuten"
+          }
+        }
+      ],
+      "default": "3"
     }
   ]
 }

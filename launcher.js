@@ -22,23 +22,23 @@
     clock24: true,
     showWeather: true,
     glow: true,
-    showRecent: true,
     channels: 'tuner',
     showInputs: true,
-    showHa: true,
-    haRow: 'afterApps',
+    haRow: 'afterApps', // Zuhause-Reihe: 'afterApps', 'first', 'last' oder 'off'
     moreApps: 'end',
     tileSize: 'm',
     saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
     haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
-    pixel: true,      // Pixel-Logo des gewählten Elements oben rechts
+    corner: 'pixel',  // oben rechts: 'pixel' (Pixel-Logo), 'recent' (zuletzt geöffnet) oder 'off'
     background: 'own',// Hintergrundbild: 'own' (aus dem Dashboard) oder ein mitgeliefertes
     snow: 'december', // Schnee: 'off', 'december', 'weather' (wenn es draußen schneit), 'on'
     showBoard: true,  // Board aus Home Assistant
     showNews: true,   // Schlagzeilen
     showBattery: true // Akku der Fernbedienung
   };
+  const haOn = () => settings.haRow !== 'off';
+  const pixOn = () => settings.corner !== 'recent' && settings.corner !== 'off';
   const BACKGROUNDS = ['nordlicht', 'ozean', 'sonnenuntergang', 'galaxie', 'winterwald', 'graphit'];
   const settings = Object.assign({}, DEFAULTS);
 
@@ -66,7 +66,7 @@
     const size = settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm';
     ['s', 'm', 'l'].forEach((k) => document.body.classList.toggle('size-' + k, k === size));
     armIdle();
-    document.body.classList.toggle('pix', settings.pixel !== false);
+    document.body.classList.toggle('pix', pixOn());
     pixKey = '';
     if (!settings.showWeather) $('weather').classList.add('hidden');
     if (!settings.glow) setGlow(null);
@@ -486,7 +486,7 @@
 
   function showRecent() {
     const card = $('recent');
-    if (!settings.showRecent || !recent || settings.pixel !== false) { card.classList.add('hidden'); return; }
+    if (settings.corner !== 'recent' || !recent) { card.classList.add('hidden'); return; }
     const pic = recent.icon ? '<img src="' + esc(recent.icon) + '">' : icon('apps');
     card.innerHTML = '<div class="ri">' + pic + '</div><div class="rt"><div class="k">Zuletzt geöffnet</div>' +
       '<div class="rn">' + esc(recent.title) + '</div><div class="k when">' + ago(recent.t) + '</div></div>';
@@ -635,7 +635,7 @@
   }
 
   function showPixel(item) {
-    if (settings.pixel === false || !item) return;
+    if (!pixOn() || !item) return;
     const key = item.key + '|' + glowRgb.join(',');
     if (key === pixKey) return;
     pixKey = key;
@@ -716,7 +716,7 @@
   // haStatus: 'ok' | 'empty' (nicht verbunden oder keine Geräte) | 'error' | 'old' (Glasshouse zu alt)
   function loadHa(cb) {
     data.ha = [];
-    if (!settings.showHa) return cb();
+    if (!haOn()) return cb();
     if (!GH.ha) { data.haStatus = 'old'; return cb(); }
     GH.ha.entities((err, list) => {
       data.ha = !err && list ? list : [];
@@ -1078,7 +1078,7 @@
     const appList = sortApps(settings.moreApps === 'end' ? main.concat(more) : main);
 
     const apps = makeRow('apps', 'Apps', appList.map(appItem).concat([lgHomeItem()]), false);
-    const ha = settings.showHa ? haRow() : null;
+    const ha = haOn() ? haRow() : null;
     const rest = [
       settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', sortApps(more).map(appItem), false) : null,
       settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputItem), true) : null,
@@ -1117,7 +1117,7 @@
   const haSig = () => data.haStatus + daypart() + JSON.stringify(data.ha);
 
   function refreshHa() {
-    if (!settings.showHa || !GH.ha || covered) return;
+    if (!haOn() || !GH.ha || covered) return;
     const before = haSig();
     loadHa(() => {
       const idx = rows.findIndex((r) => r.id === 'ha');

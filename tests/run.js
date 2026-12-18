@@ -223,10 +223,16 @@ async function pixel(b) {
   check('keine Bedienhinweise auf der Bühne (' + subs.length + ' Elemente)', !bad.length, bad);
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
-  const q = await launch(b, { store: { pixel: false } });
+  const q = await launch(b, { store: { corner: 'off' } });
   await q.waitForTimeout(600);
   check('abschaltbar', await q.ev(() => !document.body.classList.contains('pix')));
   await q.close();
+  const w = await launch(b, { store: { corner: 'recent', recent: { id: 'netflix', title: 'Netflix', t: Date.now() } } });
+  check('„Oben rechts: zuletzt geöffnet“ zeigt die Karte statt des Logos', await w.ev(() => !document.body.classList.contains('pix') && !document.getElementById('recent').classList.contains('hidden')));
+  await w.close();
+  const h = await launch(b, { store: { haRow: 'off' } });
+  check('Zuhause-Reihe abschaltbar', (await h.ev(() => [...document.querySelectorAll('.row h2')].map((x) => x.textContent).join('/'))).indexOf('Zuhause') === -1);
+  await h.close();
 }
 
 async function cards(b) {
