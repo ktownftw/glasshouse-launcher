@@ -626,10 +626,14 @@
     track.className = 'track';
     strip.appendChild(track);
     el.appendChild(strip);
-    const row = { id: id, el: el, strip: strip, track: track, items: items, col: 0 };
+    const row = { id: id, el: el, strip: strip, track: track, items: items, col: 0, tx: 0 };
     items.forEach((it, c) => {
       track.appendChild(it.el);
-      it.el.addEventListener('mouseover', () => focus(rows.indexOf(row), c, false));
+      // Nur echte Zeigerbewegung zählt: Rutscht der Inhalt beim Blättern unter dem
+      // stehenden Zeiger weg, meldet der Browser ebenfalls „mouseover“.
+      const hover = () => { if (pointerActive) { goalX = null; focus(rows.indexOf(row), c, false); } };
+      it.el.addEventListener('mouseover', hover);
+      it.el.addEventListener('mousemove', hover);
       it.el.addEventListener('click', () => { focus(rows.indexOf(row), c, false); it.open(); });
     });
     return row;
@@ -700,6 +704,7 @@
       rows[idx] = fresh;
       fresh.col = Math.min(row.col, fresh.items.length - 1);
       fresh.track.style.transform = row.track.style.transform;
+      fresh.tx = row.tx;
       if (focusedEl === row.items[row.col].el) focusedEl = null;
       if (activeRowEl === row.el) activeRowEl = null;
       focus(rowIdx, rows[rowIdx].col, true); // gleicher Schlüssel → Bühne aktualisiert ohne Animation
@@ -732,12 +737,21 @@
   }
 
   // Das Element im Fokus steht an zweiter Stelle, das vorige bleibt sichtbar.
+  // Reihe nur verschieben, wenn das gewählte Element sonst (fast) aus dem Bild liefe.
+  // So bleibt beim Wechsel zwischen den Reihen alles stehen, wo es ist.
   function scrollTrack(row) {
-    const first = row.items[0].el;
-    const anchor = row.items[Math.max(0, row.col - 1)].el;
-    let tx = anchor.offsetLeft - first.offsetLeft;
+    const first = row.items[0].el, el = row.items[row.col].el;
+    const side = first.offsetLeft - row.strip.offsetLeft;       // Innenabstand links
+    const view = row.strip.clientWidth - 2 * side;               // sichtbare Breite
+    const start = el.offsetLeft - first.offsetLeft, end = start + el.offsetWidth;
+    const margin = Math.min(view * 0.12, el.offsetWidth * 0.8);  // Nachbar soll hereinschauen
+    let tx = row.tx || 0;
+    if (start - margin < tx) tx = start - margin;
+    else if (end + margin > tx + view) tx = end + margin - view;
     const max = row.track.offsetWidth - row.strip.clientWidth;
-    tx = Math.max(0, Math.min(tx, Math.max(0, max)));
+    tx = Math.round(Math.max(0, Math.min(tx, Math.max(0, max))));
+    if (tx === row.tx) return;
+    row.tx = tx;
     row.track.style.transform = 'translateX(' + -tx + 'px)';
   }
 
@@ -748,19 +762,48 @@
   }
 
   function moveCol(step) {
+    goalX = null;
     const row = rows[rowIdx];
     if (row) focus(rowIdx, row.col + step);
   }
 
+  // Reihenwechsel: in der Zielreihe das Element nehmen, das auf dem Bildschirm
+  // am nächsten unter bzw. über dem bisherigen liegt. Die angepeilte Spalte (goalX)
+  // bleibt beim Hoch/Runter erhalten – wie in einem Texteditor –, damit man nach
+  // einer kurzen Reihe wieder genau dort ankommt, wo man losgegangen ist.
+  let goalX = null;
   function moveRow(step) {
     const target = rowIdx + step;
     if (target < 0 || target >= rows.length) return;
-    focus(target, rows[target].col);
+    const from = current();
+    if (!from) return focus(target, rows[target].col);
+    if (goalX === null) {
+      const fr = from.el.getBoundingClientRect();
+      goalX = fr.left + fr.width / 2;
+    }
+    const x = goalX;
+    let best = 0, dist = Infinity;
+    rows[target].items.forEach((it, i) => {
+      const r = it.el.getBoundingClientRect();
+      const d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (d < dist) { dist = d; best = i; }
+    });
+    focus(target, best);
   }
+
+  // Zeiger der Magic Remote: aktiv erst nach echter Bewegung, inaktiv nach jeder Taste.
+  let pointerActive = false, lastX = -1, lastY = -1;
+  document.addEventListener('mousemove', (e) => {
+    if (e.screenX === lastX && e.screenY === lastY) return;
+    const first = lastX === -1;
+    lastX = e.screenX; lastY = e.screenY;
+    if (!first) pointerActive = true;
+  }, true);
 
   const appsIndex = () => Math.max(0, rows.findIndex((x) => x.id === 'apps'));
 
   function back() {
+    goalX = null;
     const row = rows[rowIdx];
     if (row && row.col > 0) focus(rowIdx, 0);
     else if (rowIdx !== appsIndex()) focus(appsIndex(), rows[appsIndex()].col);
@@ -772,6 +815,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    pointerActive = false;
     const it = current();
     switch (e.keyCode) {
       case 37: moveCol(-1); break;
@@ -813,7 +857,8 @@
   }
 
   GH.onHome(() => {
-    rows.forEach((r) => { r.col = 0; });
+    goalX = null;
+    rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
     focus(appsIndex(), 0);
   });
 

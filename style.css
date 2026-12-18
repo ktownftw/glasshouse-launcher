@@ -106,7 +106,7 @@ html, body {
 
 /* ---------- Reihen ---------- */
 #viewport {
-  position: absolute; left: 0; right: 0; top: 39vh; bottom: 5vh; overflow: hidden;
+  position: absolute; left: 0; right: 0; top: 41vh; bottom: 5vh; overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 2.5vh, #000 90%, transparent 100%);
 }
 #rows { transition: transform 300ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
