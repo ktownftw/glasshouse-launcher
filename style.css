@@ -156,6 +156,7 @@ html, body {
 .pl.on .dot { background: var(--dot, rgb(var(--accent-rgb))); color: #15110a; }
 .pl.dim { opacity: 0.45; }
 .pl.err small { color: #ff8a80; }
+.pl.fav small { color: #ffd54f; }
 .pl.focus { transform: scale(1.06); }
 .pl.focus::after { opacity: 1; }
 

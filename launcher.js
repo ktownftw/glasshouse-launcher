@@ -40,6 +40,7 @@
           if (all[k] !== undefined && all[k] !== null) settings[k] = all[k];
         });
         if (all.recent && all.recent.id) recent = all.recent;
+        if (Array.isArray(all.tvFavs)) tvFavs = all.tvFavs.filter((x) => typeof x === 'string');
       }
       applySettings();
       cb();
@@ -70,6 +71,8 @@
   // ================================================================ Icons
 
   const ICONS = {
+    star: '<path d="M12 4.2l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 16l-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z"/>',
+    list: '<path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
     apps: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/>' +
           '<rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
     hdmi: '<path d="M3.5 9.5A1.5 1.5 0 0 1 5 8h14a1.5 1.5 0 0 1 1.5 1.5V12L18 15.5H6L3.5 12z"/><path d="M7.5 11.2h9"/>',
@@ -420,7 +423,7 @@
       });
     } else if (settings.channels === 'tuner' && GH.channels) {
       data.channelKind = 'channel';
-      GH.channels((err, list) => { data.channels = !err && list ? list.slice(0, 60) : []; cb(); });
+      GH.channels((err, list) => { data.channels = !err && list ? list.slice(0, 300) : []; cb(); });
     } else {
       cb();
     }
@@ -442,11 +445,10 @@
   // Alles laden; neu gebaut wird nur, wenn sich Daten oder Einstellungen geändert haben
   // (z. B. bei jeder Rückkehr zum Startbildschirm sonst unnötig).
   let builtSig = '';
+  const curSig = () => JSON.stringify([settings, data, tvFavs, chAll]);
   function loadAll(force) {
     loadCatalogue(() => loadChannels(() => loadHa(() => {
-      const sig = JSON.stringify([settings, data]);
-      if (force !== true && sig === builtSig && rows.length) return;
-      builtSig = sig;
+      if (force !== true && curSig() === builtSig && rows.length) return;
       build();
     })));
   }
@@ -521,17 +523,101 @@
 
   function channelItem(c, kind) {
     const dot = c.logo ? '<img src="' + esc(c.logo) + '">' : esc(c.number);
+    const tuner = kind === 'channel';
+    const fav = tuner && tvFavs.indexOf(c.id) !== -1;
+    const cls = (c.playable === false ? 'dim' : '') + (fav ? ' fav' : '');
+    const state = (c.logo ? c.number : '') + (fav ? (c.logo ? ' ' : '') + '★' : '');
+    const base = c.locked ? 'Mit PIN geschützt' : c.playable === false ? 'Gerade nicht abspielbar' : (c.radio ? 'Radio · OK spielt ab' : 'OK schaltet ein');
+    const holdText = fav ? 'OK lang: aus Favoriten entfernen' : 'OK lang: als Favorit merken';
     return {
       key: kind + ':' + c.id,
-      el: pill(c.playable === false ? 'dim' : '', dot, c.title, c.logo ? c.number : ''),
+      el: pill(cls, dot, c.title, state),
       hero: {
-        eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (c.group ? ' · ' + c.group : ''),
+        eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (fav ? ' · Favorit' : '') + (c.group ? ' · ' + c.group : ''),
         title: c.title,
-        sub: c.locked ? 'Mit PIN geschützt' : c.playable === false ? 'Gerade nicht abspielbar' : (c.radio ? 'Radio · OK spielt ab' : 'OK schaltet ein'),
+        sub: tuner ? base + ' · ' + holdText : base,
+        hint: tuner ? '◀ ▶ wählen · OK schaltet ein · OK lang: Favorit' : '',
         iconUrl: c.logo || null
       },
-      open: opener(kind, c.id)
+      open: opener(kind, c.id),
+      hold: tuner ? () => toggleFav(c) : null
     };
+  }
+
+  // ================================================================ TV-Favoriten
+  // Nur für die Sender des Tuners (IPTV hat eigene Sterne im Dashboard). Markiert
+  // wird am Fernseher mit langem OK; gespeichert im Launcher selbst, in der
+  // Reihenfolge des Markierens.
+
+  let tvFavs = [];   // Kanal-IDs
+  let chAll = false; // Reihe zeigt alle Sender statt nur der Favoriten
+
+  const favChannels = () => {
+    const byId = {};
+    data.channels.forEach((c) => { byId[c.id] = c; });
+    return tvFavs.map((id) => byId[id]).filter(Boolean);
+  };
+  const showsAll = () => chAll || !favChannels().length;
+
+  function switchItem(toAll) {
+    const n = toAll ? data.channels.length : favChannels().length;
+    return {
+      key: 'channel:switch',
+      el: pill('', icon(toAll ? 'list' : 'star'), toAll ? 'Alle Sender' : 'Nur Favoriten', String(n)),
+      hero: {
+        eyebrow: 'Sender · TV',
+        title: toAll ? 'Alle Sender' : 'Nur Favoriten',
+        sub: toAll ? 'Zeigt alle ' + n + ' Sender. Dort mit langem OK Favoriten markieren.'
+          : 'Zeigt wieder nur deine ' + n + ' Favoriten.',
+        hint: '◀ ▶ wählen · OK umschalten'
+      },
+      open: () => {
+        chAll = toAll;
+        const first = favChannels()[0];
+        rebuildChannels(toAll || !first ? 'channel:switch' : 'channel:' + first.id);
+      }
+    };
+  }
+
+  function channelRow() {
+    const kind = data.channelKind;
+    const items = (list) => list.map((c) => channelItem(c, kind));
+    if (kind !== 'channel') return makeRow('channels', 'Sender · IPTV', items(data.channels), true);
+    const favs = favChannels();
+    if (!favs.length) return makeRow('channels', 'Sender', items(data.channels), true);
+    if (chAll) return makeRow('channels', 'Sender · alle', [switchItem(false)].concat(items(data.channels)), true);
+    return makeRow('channels', 'Sender · Favoriten', items(favs).concat([switchItem(true)]), true);
+  }
+
+  function toggleFav(c) {
+    const wasAll = showsAll();
+    const i = tvFavs.indexOf(c.id);
+    if (i === -1) tvFavs.push(c.id);
+    else tvFavs.splice(i, 1);
+    // Wer in der Gesamtliste markiert, bleibt dort, um weitere zu markieren.
+    chAll = wasAll && tvFavs.length > 0;
+    if (GH.storage) GH.storage.set('tvFavs', tvFavs.slice(), () => {});
+    toast(i === -1 ? '★ ' + c.title + ' ist jetzt Favorit' : c.title + ' aus den Favoriten entfernt');
+    rebuildChannels('channel:' + c.id);
+  }
+
+  // Nur die Sender-Reihe neu aufbauen; Fokus auf wantKey, sonst auf dieselbe Stelle.
+  function rebuildChannels(wantKey) {
+    const idx = rows.findIndex((r) => r.id === 'channels');
+    if (idx === -1) return;
+    const row = rows[idx];
+    const fresh = channelRow();
+    row.el.parentNode.replaceChild(fresh.el, row.el);
+    rows[idx] = fresh;
+    let c = fresh.items.findIndex((it) => it.key === wantKey);
+    if (c === -1) c = Math.min(row.col, fresh.items.length - 1);
+    fresh.col = c;
+    fresh.track.style.transform = row.track.style.transform;
+    fresh.tx = row.tx;
+    if (focusedEl && row.el.contains(focusedEl)) focusedEl = null;
+    if (activeRowEl === row.el) activeRowEl = null;
+    builtSig = curSig();
+    if (rowIdx === idx) { heroKey = ''; focus(idx, c, true); }
   }
 
   function haItem(e) {
@@ -620,6 +706,7 @@
     const old = rows[rowIdx];
     const oldRowId = old ? old.id : null;
     const oldKey = old && old.items[old.col] ? old.items[old.col].key : null;
+    const oldCol = old ? old.col : 0;
 
     const main = [], more = [];
     data.apps.forEach((a) => (a.folder ? more : main).push(a));
@@ -630,9 +717,7 @@
     const rest = [
       settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map((a, i) => appItem(a, i + 1, more.length)), false) : null,
       settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputItem), true) : null,
-      settings.channels !== 'off'
-        ? makeRow('channels', data.channelKind === 'iptv' ? 'Sender · IPTV' : 'Sender', data.channels.map((c) => channelItem(c, data.channelKind)), true)
-        : null
+      settings.channels !== 'off' ? channelRow() : null
     ];
 
     let order;
@@ -642,6 +727,7 @@
 
     rows = order.filter(Boolean);
     focusedEl = activeRowEl = null;
+    builtSig = curSig();
     const box = $('rows');
     box.innerHTML = '';
     rows.forEach((r) => box.appendChild(r.el));
@@ -655,7 +741,8 @@
     rows.forEach((row, ri) => {
       if (row.id === wantRow) {
         r = ri;
-        row.items.forEach((it, ci) => { if (it.key === wantKey) c = ci; });
+        const found = row.items.findIndex((it) => it.key === wantKey);
+        c = found !== -1 ? found : (oldRowId === row.id ? Math.min(oldCol, row.items.length - 1) : 0);
       }
     });
     focus(r, c, true);
@@ -787,15 +874,39 @@
     return row ? row.items[row.col] : null;
   }
 
+  // Langes OK: Hält man OK länger als HOLD_MS, gilt das als „halten“ (Favorit), sonst
+  // öffnet das Loslassen. Ohne keyup (selten) greift die 400-ms-Sperre nur kurz.
+  const HOLD_MS = 700;
+  let okTimer = null, okItem = null, okHeld = false, okLast = 0;
+  document.addEventListener('keyup', (e) => {
+    if (e.keyCode !== 13) return;
+    if (okTimer) {
+      clearTimeout(okTimer);
+      okTimer = null;
+      if (okItem) okItem.open();
+    }
+    okItem = null;
+    okHeld = false;
+  });
+
   document.addEventListener('keydown', (e) => {
     pointerActive = false;
+    if (e.keyCode !== 13 && okTimer) { clearTimeout(okTimer); okTimer = null; okItem = null; }
     const it = current();
     switch (e.keyCode) {
       case 37: moveCol(-1); break;
       case 39: moveCol(1); break;
       case 38: moveRow(-1); break;
       case 40: moveRow(1); break;
-      case 13: if (it) it.open(); break;
+      case 13:                                             // OK; bei Sendern zählt erst das Loslassen
+        if (!it) break;
+        if (!it.hold) { it.open(); break; }
+        if (e.repeat || okTimer || (okHeld && Date.now() - okLast < 400)) { okLast = Date.now(); break; }
+        okHeld = false;
+        okLast = Date.now();
+        okItem = it;
+        okTimer = setTimeout(() => { okTimer = null; okHeld = true; okItem.hold(); }, HOLD_MS);
+        break;
       case 33: case 34:                                    // CH+ / CH− (PC: Bild↑/Bild↓)
         if (it && it.step) it.step(e.keyCode === 33 ? 1 : -1);
         else return;
@@ -831,6 +942,7 @@
 
   GH.onHome(() => {
     goalX = null;
+    if (chAll) { chAll = false; rebuildChannels(null); }
     rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
     focus(appsIndex(), 0);
   });

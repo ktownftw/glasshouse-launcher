@@ -18,6 +18,9 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 
 - Pfeile bewegen, OK öffnet bzw. schaltet, Zurück springt an den Anfang
 - CH +/− dimmt Licht, fährt Rollläden bzw. stellt die Temperatur
+- TV-Favoriten: OK eine Sekunde halten markiert einen Sender (oder nimmt ihn wieder heraus).
+  Gibt es Favoriten, zeigt die Sender-Reihe nur diese; „Alle Sender“ am Ende klappt die
+  Gesamtliste zum Markieren auf. Gespeichert im Launcher, gilt nur für die Tuner-Sender.
 - Farbtasten (ohne Anzeige am Bildschirm): Rot = LG Home · Grün = HA-Leiste · Gelb = IPTV-Guide · Blau = neu laden
 - Magic Remote: Zeiger und Mausrad
 
