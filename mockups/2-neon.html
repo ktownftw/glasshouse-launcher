@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Mockup 2 – Neon / Cyber</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#04050a;color:#e8f7ff;font-family:Inter,sans-serif}
+.ico{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:root{--c:#21e6ff;--m:#ff2bd6}
+/* Perspektiv-Gitter am Boden */
+#floor{position:absolute;left:-50%;right:-50%;bottom:-120px;height:560px;transform:perspective(500px) rotateX(62deg);
+  background-image:linear-gradient(rgba(33,230,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(255,43,214,.3) 1px,transparent 1px);
+  background-size:80px 80px;-webkit-mask-image:linear-gradient(to top,#000 10%,transparent 85%);opacity:.5}
+#haze{position:absolute;inset:0;background:radial-gradient(900px 400px at 50% 105%,rgba(255,43,214,.25),transparent 70%),radial-gradient(700px 380px at 85% 0%,rgba(33,230,255,.18),transparent 70%)}
+#scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px)}
+.mono{font-family:"JetBrains Mono",monospace}
+.top{position:absolute;left:110px;right:110px;top:60px;display:flex;justify-content:space-between;align-items:flex-start}
+.clock{font-family:"JetBrains Mono";font-weight:200;font-size:128px;line-height:1;letter-spacing:-2px;color:#fff;
+  text-shadow:0 0 18px rgba(33,230,255,.8),0 0 50px rgba(33,230,255,.35)}
+.clock .s{color:var(--c);animation:none}
+.meta{font-family:"JetBrains Mono";font-size:22px;letter-spacing:2px;color:rgba(232,247,255,.65);margin-top:14px}
+.meta b{color:var(--m);font-weight:500}
+.sys{display:flex}
+.stat{margin-left:22px;padding:16px 22px;border:1px solid rgba(33,230,255,.35);border-radius:6px;background:rgba(10,20,30,.6);min-width:170px;
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.stat .k{font-family:"JetBrains Mono";font-size:16px;letter-spacing:2px;color:rgba(33,230,255,.8)}
+.stat .v{font-family:"JetBrains Mono";font-size:34px;color:#fff;margin-top:6px}
+.stat .v small{font-size:18px;color:rgba(255,255,255,.6)}
+h2{position:absolute;left:110px;font-family:"JetBrains Mono";font-weight:500;font-size:20px;letter-spacing:4px;color:var(--c)}
+h2 span{color:rgba(232,247,255,.4)}
+.row{position:absolute;left:110px;display:flex}
+/* App-Karten mit Verlaufsrand */
+.card{position:relative;width:250px;height:150px;margin-right:26px;border-radius:10px;
+  background:linear-gradient(#0b0f1a,#0b0f1a) padding-box,linear-gradient(135deg,rgba(33,230,255,.45),rgba(255,43,214,.45)) border-box;border:1.5px solid transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+.card .appicon{width:74px;height:74px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-family:"Inter Display";font-weight:800;font-size:22px;color:#fff}
+.card .t{font-family:"JetBrains Mono";font-size:17px;margin-top:14px;color:rgba(232,247,255,.75);letter-spacing:1px}
+.card.focus{transform:scale(1.1);border-width:2.5px;
+  background:linear-gradient(#0d1424,#120b1e) padding-box,linear-gradient(135deg,var(--c),var(--m)) border-box;
+  box-shadow:0 0 24px rgba(33,230,255,.55),0 0 60px rgba(255,43,214,.35)}
+.card.focus .t{color:#fff}
+.card.focus::after{content:"";position:absolute;left:10%;right:10%;bottom:-26px;height:18px;border-radius:50%;background:rgba(33,230,255,.35);filter:blur(12px)}
+/* HA-Schalter */
+.sw{width:220px;height:92px;margin-right:20px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(12,16,26,.75);
+  display:flex;align-items:center;padding:0 18px}
+.sw .ico{width:30px;height:30px;color:rgba(232,247,255,.7)}
+.sw .txt{margin-left:14px;flex:1}
+.sw .n{font-size:20px}
+.sw .st{font-family:"JetBrains Mono";font-size:15px;color:rgba(232,247,255,.5);margin-top:4px;letter-spacing:1px}
+.sw .led{width:12px;height:12px;border-radius:50%;background:#2a3040}
+.sw.on{border-color:rgba(33,230,255,.55)}
+.sw.on .ico{color:var(--c)}
+.sw.on .led{background:var(--c);box-shadow:0 0 10px var(--c),0 0 22px var(--c)}
+.foot{position:absolute;left:110px;bottom:46px;font-family:"JetBrains Mono";font-size:17px;letter-spacing:2px;color:rgba(232,247,255,.45)}
+.foot i{display:inline-block;width:12px;height:12px;margin:0 10px 0 28px;vertical-align:-1px}
+</style></head><body>
+<div id="haze"></div><div id="floor"></div><div id="scan"></div>
+<div class="top">
+  <div><div class="clock">13<span class="s">:</span>25</div>
+    <div class="meta">FR 18.12.2026 <b>//</b> KÖLN 7°C BEWÖLKT</div></div>
+  <div class="sys">
+    <div class="stat"><div class="k">STROM</div><div class="v">412 <small>W</small></div></div>
+    <div class="stat"><div class="k">AUSSEN</div><div class="v">7.4 <small>°C</small></div></div>
+    <div class="stat"><div class="k">STATUS</div><div class="v" style="color:var(--c)">ONLINE</div></div>
+  </div>
+</div>
+<h2 style="top:330px">// APPS <span>[09]</span></h2>
+<div class="row" id="apps" style="top:378px"></div>
+<h2 style="top:640px">// ZUHAUSE <span>[06]</span></h2>
+<div class="row" id="ha" style="top:688px"></div>
+<div class="foot">◀▶▲▼ NAVIGATION   OK AUSFÜHREN<i style="background:#ff3b5c"></i>LG HOME<i style="background:#3bff8f"></i>HA-LEISTE<i style="background:#ffe23b"></i>TV-GUIDE<i style="background:#3b8fff"></i>RELOAD</div>
+<script src="common.js"></script>
+<script>
+const apps = document.getElementById('apps');
+APPS.slice(0, 6).forEach((a, i) => {
+  const c = document.createElement('div'); c.className = 'card' + (i === 1 ? ' focus' : '');
+  c.innerHTML = appIcon(a) + '<div class="t">' + a.t.toUpperCase() + '</div>';
+  apps.appendChild(c);
+});
+const ha = document.getElementById('ha');
+HA.forEach((h) => {
+  const s = document.createElement('div'); s.className = 'sw' + (h.on ? ' on' : '');
+  s.innerHTML = ico(h.i) + '<div class="txt"><div class="n">' + h.n + '</div><div class="st">' + h.st.toUpperCase() + '</div></div><div class="led"></div>';
+  ha.appendChild(s);
+});
+</script>
+</body></html>

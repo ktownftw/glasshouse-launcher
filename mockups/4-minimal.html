@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Mockup 4 – Minimal-Luxus</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;color:#f2efe9;font-family:Inter,sans-serif}
+.ico{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+:root{--gold:#d8c3a0}
+.clock{position:absolute;left:150px;top:120px;font-family:"Inter Display";font-weight:100;font-size:260px;letter-spacing:-10px;line-height:.85}
+.date{position:absolute;left:162px;top:385px;font-size:22px;letter-spacing:8px;text-transform:uppercase;color:rgba(242,239,233,.55)}
+.date b{color:var(--gold);font-weight:400}
+.side{position:absolute;right:150px;top:150px;text-align:right}
+.side .row{font-size:22px;letter-spacing:3px;text-transform:uppercase;color:rgba(242,239,233,.45);margin-bottom:26px}
+.side .row span{display:block;font-family:"Inter Display";font-size:44px;font-weight:200;letter-spacing:0;text-transform:none;color:#f2efe9;margin-top:6px}
+/* Apps: nur Icons, keine Flächen */
+.apps{position:absolute;left:150px;top:600px;display:flex;align-items:center}
+.appicon{width:96px;height:96px;border-radius:26px;display:flex;align-items:center;justify-content:center;font-family:"Inter Display";font-weight:800;font-size:26px;
+  margin-right:64px;opacity:.32;filter:saturate(.6)}
+.appicon.focus{opacity:1;filter:none;width:120px;height:120px;border-radius:32px;font-size:32px}
+.focuslabel{position:absolute;left:150px;top:752px;font-family:"Inter Display";font-size:40px;font-weight:300;letter-spacing:-.5px}
+.focuslabel small{display:block;font-family:Inter;font-size:18px;letter-spacing:6px;text-transform:uppercase;color:rgba(242,239,233,.45);margin-bottom:10px}
+.line{position:absolute;left:150px;top:840px;width:120px;height:2px;background:var(--gold)}
+/* Zuhause als Typografie */
+.home{position:absolute;left:150px;bottom:90px;display:flex;align-items:baseline;font-size:22px}
+.home .lbl{letter-spacing:6px;text-transform:uppercase;color:var(--gold);margin-right:48px;font-size:18px}
+.home .it{margin-right:44px;color:rgba(242,239,233,.45);display:flex;align-items:center}
+.home .it .ico{width:24px;height:24px;margin-right:10px}
+.home .it em{font-style:normal;margin-left:10px;color:rgba(242,239,233,.3)}
+.home .it.on{color:#f2efe9}
+.home .it.on em{color:var(--gold)}
+</style></head><body>
+<div class="clock">13:25</div>
+<div class="date">Freitag <b>·</b> 18. Dezember <b>·</b> Köln 7°</div>
+<div class="side">
+  <div class="row">Strom<span>412 W</span></div>
+  <div class="row">Außen<span>7,4 °C</span></div>
+</div>
+<div class="apps" id="apps"></div>
+<div class="focuslabel"><small>App</small>Netflix</div>
+<div class="line"></div>
+<div class="home" id="ha"><div class="lbl">Zuhause</div></div>
+<script src="common.js"></script>
+<script>
+const apps = document.getElementById('apps');
+APPS.slice(0, 9).forEach((a, i) => { apps.insertAdjacentHTML('beforeend', appIcon(a, i === 1 ? 'focus' : '')); });
+const ha = document.getElementById('ha');
+HA.forEach((h) => { ha.insertAdjacentHTML('beforeend', '<div class="it' + (h.on ? ' on' : '') + '">' + ico(h.i) + h.n + '<em>' + h.st + '</em></div>'); });
+</script>
+</body></html>

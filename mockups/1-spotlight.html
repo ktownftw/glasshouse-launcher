@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Mockup 1 – Spotlight</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#07080d;color:#fff;font-family:Inter,sans-serif}
+.ico{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* Farbschein aus dem fokussierten App-Icon */
+#glow{position:absolute;inset:0;
+  background:
+    radial-gradient(900px 620px at 78% 18%, rgba(229,9,20,.55), transparent 70%),
+    radial-gradient(700px 500px at 18% 0%, rgba(122,3,9,.55), transparent 70%),
+    radial-gradient(1200px 600px at 50% 120%, rgba(20,24,40,1), transparent 70%),
+    #07080d}
+#grain{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,8,13,0) 0%,rgba(7,8,13,.55) 55%,rgba(7,8,13,.95) 100%)}
+.top{position:absolute;left:115px;right:115px;top:56px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:22px;letter-spacing:6px;text-transform:uppercase;color:rgba(255,255,255,.7);font-weight:600}
+.status{display:flex;align-items:center;font-size:24px;color:rgba(255,255,255,.85)}
+.status .sep{width:1px;height:26px;background:rgba(255,255,255,.25);margin:0 22px}
+.status .ico{width:30px;height:30px;margin-right:10px}
+.status b{font-weight:600}
+/* Bühne */
+.hero{position:absolute;left:115px;top:190px;width:900px}
+.eyebrow{font-size:22px;letter-spacing:3px;text-transform:uppercase;color:#ff8a8a;font-weight:600}
+.title{font-family:"Inter Display";font-size:150px;font-weight:800;letter-spacing:-5px;line-height:1;margin:18px 0 18px}
+.sub{font-size:28px;color:rgba(255,255,255,.75)}
+.cta{display:flex;margin-top:38px}
+.btn{display:flex;align-items:center;height:68px;padding:0 34px;border-radius:34px;font-size:26px;font-weight:600;margin-right:18px}
+.btn.primary{background:#fff;color:#111}
+.btn.ghost{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.btn .ico{width:28px;height:28px;margin-right:12px;stroke-width:2.2}
+.btn.primary .ico{fill:#111;stroke:#111}
+/* App-Reihe */
+.apps{position:absolute;left:115px;top:640px;display:flex;align-items:flex-end}
+.appicon{width:150px;height:150px;border-radius:36px;display:flex;align-items:center;justify-content:center;
+  font-family:"Inter Display";font-weight:800;font-size:40px;color:#fff;margin-right:30px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 14px 30px rgba(0,0,0,.45);opacity:.8}
+.appicon.focus{width:200px;height:200px;border-radius:48px;font-size:56px;opacity:1;
+  box-shadow:0 0 0 6px #fff,0 30px 80px rgba(229,9,20,.6)}
+.applabel{position:absolute;left:0;top:220px;font-size:24px;font-weight:600}
+/* Zuhause-Pillen */
+.ha{position:absolute;left:115px;top:905px;display:flex;align-items:center}
+.ha .lbl{font-size:20px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.5);margin-right:26px;font-weight:600}
+.pill{display:flex;align-items:center;height:64px;padding:0 26px 0 12px;border-radius:32px;margin-right:16px;
+  background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:22px}
+.pill .dot{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);margin-right:14px}
+.pill .dot .ico{width:24px;height:24px}
+.pill.on .dot{background:#ffb86b;color:#1a1206}
+.pill small{color:rgba(255,255,255,.55);margin-left:10px;font-size:20px}
+.hint{position:absolute;right:115px;bottom:48px;font-size:20px;color:rgba(255,255,255,.45)}
+</style></head><body>
+<div id="glow"></div><div id="grain"></div>
+<div class="top">
+  <div class="brand">Glasshouse</div>
+  <div class="status"><b>13:25</b><span class="sep"></span>Fr, 18. Dezember<span class="sep"></span><span id="w"></span>7° Köln</div>
+</div>
+<div class="hero">
+  <div class="eyebrow">Zuletzt geöffnet</div>
+  <div class="title">Netflix</div>
+  <div class="sub">Vor 2 Std. geöffnet · der Hintergrund leuchtet in der Farbe der App</div>
+  <div class="cta"><div class="btn primary" id="b1"></div><div class="btn ghost">Alle Apps</div></div>
+</div>
+<div class="apps" id="apps"></div>
+<div class="ha" id="ha"><div class="lbl">Zuhause</div></div>
+<div class="hint">◀ ▶ wählen · OK öffnen · ▼ Zuhause</div>
+<script src="common.js"></script>
+<script>
+document.getElementById('w').outerHTML = ico('cloud');
+document.getElementById('b1').innerHTML = ico('play') + 'Öffnen';
+const apps = document.getElementById('apps');
+APPS.slice(0, 8).forEach((a, i) => {
+  const wrap = document.createElement('div'); wrap.style.position = 'relative';
+  wrap.innerHTML = appIcon(a, i === 1 ? 'focus' : '') + (i === 1 ? '<div class="applabel">' + a.t + '</div>' : '');
+  apps.appendChild(wrap);
+});
+const ha = document.getElementById('ha');
+HA.forEach((h) => {
+  const p = document.createElement('div'); p.className = 'pill' + (h.on ? ' on' : '');
+  p.innerHTML = '<div class="dot">' + ico(h.i) + '</div>' + h.n + '<small>' + h.st + '</small>';
+  ha.appendChild(p);
+});
+</script>
+</body></html>
