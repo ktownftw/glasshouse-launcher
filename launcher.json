@@ -1,0 +1,177 @@
+{
+  "accent": "#4fc3ff",
+  "wallpaper": "images/wallpaper.jpg",
+  "requires": {
+    "webos": 5
+  },
+  "settings": [
+    {
+      "key": "clock24",
+      "type": "toggle",
+      "label": {
+        "en": "24-hour clock",
+        "de": "24-Stunden-Uhr"
+      },
+      "default": true
+    },
+    {
+      "key": "showWeather",
+      "type": "toggle",
+      "label": {
+        "en": "Show weather",
+        "de": "Wetter anzeigen"
+      },
+      "default": true
+    },
+    {
+      "key": "channels",
+      "type": "select",
+      "label": {
+        "en": "Channel row",
+        "de": "Sender-Reihe"
+      },
+      "help": {
+        "en": "Which channels to show as a row.",
+        "de": "Welche Sender als Reihe gezeigt werden."
+      },
+      "options": [
+        {
+          "value": "iptv",
+          "label": {
+            "en": "IPTV favourites",
+            "de": "IPTV-Favoriten"
+          }
+        },
+        {
+          "value": "tuner",
+          "label": {
+            "en": "TV tuner",
+            "de": "TV-Tuner"
+          }
+        },
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        }
+      ],
+      "default": "iptv"
+    },
+    {
+      "key": "showInputs",
+      "type": "toggle",
+      "label": {
+        "en": "Show inputs",
+        "de": "Eingänge anzeigen"
+      },
+      "default": true
+    },
+    {
+      "key": "showHa",
+      "type": "toggle",
+      "label": {
+        "en": "Show Home Assistant",
+        "de": "Home Assistant anzeigen"
+      },
+      "default": true
+    },
+    {
+      "key": "haRow",
+      "type": "select",
+      "label": {
+        "en": "Home Assistant row",
+        "de": "Position der Home-Assistant-Reihe"
+      },
+      "options": [
+        {
+          "value": "afterApps",
+          "label": {
+            "en": "Below the apps",
+            "de": "Unter den Apps"
+          }
+        },
+        {
+          "value": "first",
+          "label": {
+            "en": "At the top",
+            "de": "Ganz oben"
+          }
+        },
+        {
+          "value": "last",
+          "label": {
+            "en": "At the bottom",
+            "de": "Ganz unten"
+          }
+        }
+      ],
+      "default": "afterApps"
+    },
+    {
+      "key": "moreApps",
+      "type": "select",
+      "label": {
+        "en": "\"More apps\" folder",
+        "de": "Ordner „Weitere Apps“"
+      },
+      "options": [
+        {
+          "value": "row",
+          "label": {
+            "en": "Own row",
+            "de": "Eigene Reihe"
+          }
+        },
+        {
+          "value": "end",
+          "label": {
+            "en": "After the apps",
+            "de": "Hinter den Apps"
+          }
+        },
+        {
+          "value": "hide",
+          "label": {
+            "en": "Hide",
+            "de": "Ausblenden"
+          }
+        }
+      ],
+      "default": "row"
+    },
+    {
+      "key": "tileSize",
+      "type": "select",
+      "label": {
+        "en": "Tile size",
+        "de": "Kachelgröße"
+      },
+      "options": [
+        {
+          "value": "s",
+          "label": {
+            "en": "Small",
+            "de": "Klein"
+          }
+        },
+        {
+          "value": "m",
+          "label": {
+            "en": "Medium",
+            "de": "Mittel"
+          }
+        },
+        {
+          "value": "l",
+          "label": {
+            "en": "Large",
+            "de": "Groß"
+          }
+        }
+      ],
+      "default": "m"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Unser Launcher</title>
+<!--
+  Ein eigener Launcher für Glasshouse: große Kachel-Reihen für Apps,
+  Eingänge, Sender und Home Assistant. Geschrieben für webOS 5 und neuer
+  (Chromium 68): kein flex-gap, kein ?. / ??, kein clamp().
+  Glasshouse fügt /assets/home-kit.js als erstes Skript im <head> ein.
+-->
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="size-m">
+<div id="bg"></div>
+<div id="shade"></div>
+
+<header id="top">
+  <div id="clockbox">
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+  </div>
+  <div id="info"></div>
+  <div id="weather" class="hidden">
+    <div id="wicon"></div>
+    <div>
+      <div id="wtemp"></div>
+      <div id="wtext"></div>
+    </div>
+  </div>
+</header>
+
+<main id="viewport">
+  <div id="rows"></div>
+  <div id="empty" class="hidden">Lade…</div>
+</main>
+
+<footer id="hints">
+  <span><i class="key red"></i>LG Home</span>
+  <span><i class="key green"></i>Home Assistant</span>
+  <span><i class="key yellow"></i>TV-Guide</span>
+  <span><i class="key blue"></i>Neu laden</span>
+  <span id="hint-step" class="extra hidden">CH +/− dimmt bzw. stellt ein</span>
+</footer>
+
+<div id="toast" class="hidden"></div>
+
+<script src="launcher.js"></script>
+</body>
+</html>
