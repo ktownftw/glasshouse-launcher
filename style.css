@@ -111,7 +111,12 @@ html, body {
 .row { padding-top: 1.2vh; opacity: 0.42; transition: opacity 250ms; }
 .row.active { opacity: 1; }
 .row h2 { margin-left: var(--side); font-size: 2vh; font-weight: 600; letter-spacing: 0.3vh; text-transform: uppercase; color: var(--muted); }
-.strip { overflow: hidden; white-space: nowrap; padding: 4.4vh 0 2.2vh; }
+/* Nur links und rechts abschneiden (fürs seitliche Scrollen). Oben und unten darf der
+   Fokus-Schein über die Reihe hinaus weich auslaufen, statt an einer Kante zu enden. */
+.strip {
+  white-space: nowrap; padding: 4.4vh 0 2.2vh;
+  -webkit-clip-path: inset(-30vh 0 -30vh 0); clip-path: inset(-30vh 0 -30vh 0);
+}
 .strip.pills { padding: 1.6vh 0 1.6vh; }
 .track { display: inline-block; vertical-align: top; white-space: nowrap; padding: 0 var(--side); transition: transform 260ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
 
