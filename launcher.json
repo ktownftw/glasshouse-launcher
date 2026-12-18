@@ -194,6 +194,98 @@
         }
       ],
       "default": "m"
+    },
+    {
+      "key": "saver",
+      "type": "select",
+      "label": {
+        "en": "Burn-in protection",
+        "de": "Einbrennschutz"
+      },
+      "help": {
+        "en": "After a while without input, hide everything but the wallpaper and a dimmed clock that moves every minute. Recommended for OLED.",
+        "de": "Nach einer Weile ohne Bedienung alles ausblenden bis auf Hintergrund und eine gedimmte Uhr, die jede Minute wandert. Für OLED empfohlen."
+      },
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "After 3 minutes",
+            "de": "Nach 3 Minuten"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "After 10 minutes",
+            "de": "Nach 10 Minuten"
+          }
+        }
+      ],
+      "default": "3"
+    },
+    {
+      "key": "night",
+      "type": "select",
+      "label": {
+        "en": "Night mode",
+        "de": "Nachtmodus"
+      },
+      "help": {
+        "en": "Dims the glow and the background in the evening, until 6 am.",
+        "de": "Dämpft abends Farbschein und Hintergrund, bis 6 Uhr morgens."
+      },
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        },
+        {
+          "value": "21",
+          "label": {
+            "en": "From 9 pm",
+            "de": "Ab 21 Uhr"
+          }
+        },
+        {
+          "value": "22",
+          "label": {
+            "en": "From 10 pm",
+            "de": "Ab 22 Uhr"
+          }
+        },
+        {
+          "value": "23",
+          "label": {
+            "en": "From 11 pm",
+            "de": "Ab 23 Uhr"
+          }
+        }
+      ],
+      "default": "22"
+    },
+    {
+      "key": "haSmart",
+      "type": "toggle",
+      "label": {
+        "en": "Sort Home by time of day",
+        "de": "Zuhause nach Tageszeit sortieren"
+      },
+      "help": {
+        "en": "Moves matching scenes to the front: TV and film in the evening, night at night, morning in the morning (recognised by name).",
+        "de": "Rückt passende Szenen nach vorn: abends TV und Film, nachts Nacht, morgens Morgen (erkannt am Namen)."
+      },
+      "default": true
     }
   ]
 }

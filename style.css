@@ -54,7 +54,7 @@ html, body {
   background: var(--glass); box-shadow: inset 0 0 0 1px var(--line);
 }
 .card:last-child { margin-right: 0; }
-.card .k { font-size: 1.75vh; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .k { font-size: 2.05vh; color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .big { font-family: "UL Display", "UL Inter", sans-serif; font-weight: 300; font-size: 6.2vh; line-height: 1.05; margin-top: 0.4vh; }
 .card .big small { font-family: "UL Inter", sans-serif; font-size: 2.2vh; color: var(--muted); margin-left: 0.4vh; }
 
@@ -63,7 +63,7 @@ html, body {
   background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; text-shadow: 0 0.3vh 1.6vh rgba(0,0,0,0.45);
 }
 #clock { font-family: "UL Display", "UL Inter", sans-serif; font-weight: 300; font-size: 9vh; line-height: 0.95; letter-spacing: -0.25vh; }
-#date { font-size: 2vh; color: rgba(255,255,255,0.78); margin-top: 0.8vh; }
+#date { font-size: 2.3vh; color: rgba(255,255,255,0.78); margin-top: 0.8vh; }
 
 .c-weather { width: 24vh; background: linear-gradient(160deg, rgba(110,160,220,0.28), rgba(60,80,120,0.10)), var(--glass); }
 #wicon { position: absolute; right: 1.8vh; top: 1.6vh; width: 6vh; height: 6vh; color: #eef3fa; }
@@ -88,14 +88,14 @@ html, body {
 /* ---------- Bühne ---------- */
 #hero { position: absolute; left: var(--side); right: var(--side); top: 26vh; height: 13vh; }
 #eyebrow {
-  font-size: 1.85vh; font-weight: 600; letter-spacing: 0.32vh; text-transform: uppercase;
+  font-size: 2.1vh; font-weight: 600; letter-spacing: 0.3vh; text-transform: uppercase;
   color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #title {
   font-family: "UL Display", "UL Inter", sans-serif; font-weight: 800; font-size: 7vh; line-height: 1.1;
   letter-spacing: -0.2vh; margin: 0.6vh 0 0.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-#sub { font-size: 2.3vh; line-height: 3.1vh; color: rgba(255,255,255,0.74); max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sub { font-size: 2.5vh; line-height: 3.3vh; color: rgba(255,255,255,0.74); max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #title.long { font-size: 5.6vh; margin-top: 1.4vh; margin-bottom: 1.3vh; }
 #hero.swap { animation: heroIn 320ms cubic-bezier(.2,.7,.2,1); }
 @keyframes heroIn { from { opacity: 0; transform: translateY(1.2vh); } to { opacity: 1; transform: none; } }
@@ -110,7 +110,7 @@ html, body {
 
 .row { padding-top: 1.2vh; opacity: 0.42; transition: opacity 250ms; }
 .row.active { opacity: 1; }
-.row h2 { margin-left: var(--side); font-size: 1.7vh; font-weight: 600; letter-spacing: 0.3vh; text-transform: uppercase; color: var(--muted); }
+.row h2 { margin-left: var(--side); font-size: 2vh; font-weight: 600; letter-spacing: 0.3vh; text-transform: uppercase; color: var(--muted); }
 .strip { overflow: hidden; white-space: nowrap; padding: 4.4vh 0 2.2vh; }
 .strip.pills { padding: 1.6vh 0 1.6vh; }
 .track { display: inline-block; vertical-align: top; white-space: nowrap; padding: 0 var(--side); transition: transform 260ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
@@ -127,6 +127,13 @@ html, body {
 .ic img { display: block; width: 100%; height: 100%; border-radius: inherit; }
 .ic .fb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 .ic .fb svg { width: 42%; height: 42%; }
+.ic .fb.init {
+  border-radius: inherit; color: #fff; font-family: "UL Display", "UL Inter", sans-serif; font-weight: 800;
+  font-size: calc(var(--icon) * 0.34); letter-spacing: -0.05vh;
+  background-image: linear-gradient(160deg, rgba(255,255,255,0.18), rgba(0,0,0,0.18));
+}
+.ic.moving { transform: scale(1.22) translateY(-1.6vh); }
+.ic.moving::after { opacity: 1; box-shadow: 0 0 0 0.5vh var(--accent), 0 3vh 6vh rgba(0,0,0,0.55); }
 .ic::after {
   content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none;
   box-shadow: 0 0 0 0.5vh #fff, 0 2.6vh 6vh rgba(var(--fg), 0.55); opacity: 0; transition: opacity 240ms;
@@ -139,7 +146,7 @@ html, body {
 .pl {
   display: inline-flex; align-items: center; vertical-align: top; height: 7vh; padding: 0 2.6vh 0 1.1vh; margin-right: 1.6vh;
   border-radius: 3.5vh; background: rgba(255,255,255,0.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.11);
-  font-size: 2.1vh; white-space: nowrap; position: relative; transition: transform 200ms cubic-bezier(.2,.7,.2,1);
+  font-size: 2.35vh; white-space: nowrap; position: relative; transition: transform 200ms cubic-bezier(.2,.7,.2,1);
 }
 .pl::after {
   content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none;
@@ -148,11 +155,11 @@ html, body {
 .pl .dot {
   width: 4.8vh; height: 4.8vh; border-radius: 50%; flex: none; margin-right: 1.3vh; overflow: hidden;
   display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.10); color: #e9edf4;
-  font-size: 1.9vh; font-weight: 600;
+  font-size: 2.1vh; font-weight: 600;
 }
 .pl .dot svg { width: 2.6vh; height: 2.6vh; }
 .pl .dot img { width: 100%; height: 100%; }
-.pl small { color: var(--muted); font-size: 1.8vh; margin-left: 1vh; }
+.pl small { color: var(--muted); font-size: 2.05vh; margin-left: 1vh; }
 .pl.on .dot { background: var(--dot, rgb(var(--accent-rgb))); color: #15110a; }
 .pl.dim { opacity: 0.45; }
 .pl.err small { color: #ff8a80; }
@@ -161,10 +168,33 @@ html, body {
 .pl.focus::after { opacity: 1; }
 
 /* ---------- Fußzeile ---------- */
-#hint { position: absolute; right: var(--side); bottom: 2.4vh; font-size: 1.7vh; color: rgba(244,245,248,0.5); }
+#hint { position: absolute; right: var(--side); bottom: 2vh; font-size: 2vh; color: rgba(244,245,248,0.55); }
 
 #toast {
   position: absolute; left: 50%; bottom: 8vh; transform: translateX(-50%);
   background: rgba(16,18,28,0.95); box-shadow: inset 0 0 0 1px var(--line), 0 1vh 3vh rgba(0,0,0,0.4);
-  padding: 1.4vh 2.8vh; border-radius: 3vh; font-size: 2vh;
+  padding: 1.4vh 2.8vh; border-radius: 3vh; font-size: 2.3vh;
 }
+
+/* ---------- Zifferneingabe ---------- */
+#numpad {
+  position: absolute; right: var(--side); top: 26vh; min-width: 16vh; padding: 1.2vh 3.6vh; text-align: center;
+  border-radius: 3vh; background: rgba(16,18,28,0.92); box-shadow: inset 0 0 0 1px var(--line), 0 1vh 3vh rgba(0,0,0,0.45);
+  font-family: "UL Display", "UL Inter", sans-serif; font-weight: 800; font-size: 9vh; letter-spacing: 0.4vh;
+}
+
+/* ---------- Nachtmodus: gedämpfter Farbschein, dunklerer Hintergrund ---------- */
+body.night .glow.show { opacity: 0.45; }
+body.night #shade { background: linear-gradient(to bottom, rgba(4,5,8,0.80) 0%, rgba(4,5,8,0.88) 55%, rgba(4,5,8,0.97) 100%); }
+body.night #rows, body.night #bento { opacity: 0.88; }
+
+/* ---------- Einbrennschutz: nur Hintergrund und eine wandernde, gedimmte Uhr ---------- */
+#bento, #hero, #viewport, #hint { transition: opacity 800ms ease; }
+#saver { position: absolute; left: 30vw; top: 40vh; opacity: 0; pointer-events: none; transition: opacity 1200ms ease; }
+#sclock { font-family: "UL Display", "UL Inter", sans-serif; font-weight: 300; font-size: 14vh; line-height: 1; letter-spacing: -0.3vh; }
+#sdate { font-size: 2.6vh; color: rgba(255,255,255,0.7); margin-top: 1vh; }
+body.idle #bento, body.idle #hero, body.idle #viewport, body.idle #hint, body.idle #toast { opacity: 0; }
+body.idle #saver { opacity: 0.45; }
+body.idle .glow.show { opacity: 0.3; }
+
+body.idle.night #saver { opacity: 0.3; }

@@ -1,0 +1,24 @@
+# Baut bei einer Versionsmarke (z. B. v1.1.0) das ZIP und hängt es an ein GitHub-Release.
+# Installieren am Fernseher: Glasshouse → Home → Community → Install from a GitHub link.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version prüfen
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(python3 -c 'import json; print(json.load(open("appinfo.json"))["version"])')"
+          if [ "$want" != "$have" ]; then echo "Marke $GITHUB_REF_NAME passt nicht zu appinfo.json ($have)"; exit 1; fi
+      - name: ZIP bauen
+        run: sh build.sh
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/unser-launcher.zip --title "Unser Launcher $GITHUB_REF_NAME" --generate-notes

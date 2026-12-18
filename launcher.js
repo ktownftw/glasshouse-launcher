@@ -28,7 +28,10 @@
     showHa: true,
     haRow: 'afterApps',
     moreApps: 'end',
-    tileSize: 'm'
+    tileSize: 'm',
+    saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
+    night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
+    haSmart: true     // Zuhause-Reihe nach Tageszeit sortieren
   };
   const settings = Object.assign({}, DEFAULTS);
 
@@ -41,6 +44,7 @@
         });
         if (all.recent && all.recent.id) recent = all.recent;
         if (Array.isArray(all.tvFavs)) tvFavs = all.tvFavs.filter((x) => typeof x === 'string');
+        if (Array.isArray(all.appOrder)) appOrder = all.appOrder.filter((x) => typeof x === 'string');
       }
       applySettings();
       cb();
@@ -48,7 +52,9 @@
   }
 
   function applySettings() {
-    document.body.className = 'size-' + (settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm');
+    const size = settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm';
+    ['s', 'm', 'l'].forEach((k) => document.body.classList.toggle('size-' + k, k === size));
+    armIdle();
     if (!settings.showWeather) $('weather').classList.add('hidden');
     if (!settings.glow) setGlow(null);
     clock();
@@ -200,6 +206,12 @@
   }
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
+  function hsl2rgb(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const t = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6];
+    return [Math.round((t[0] + m) * 255), Math.round((t[1] + m) * 255), Math.round((t[2] + m) * 255)];
+  }
+
   function vivid(rgb) {
     const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
@@ -210,15 +222,23 @@
       else if (mx === g) h = (b - r) / d + 2;
       else h = (r - g) / d + 4;
     }
-    h = (h * 60 + 360) % 360;
-    const s = 0.78, l = 0.5;
-    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
-    const seg = Math.floor(h / 60);
-    const t = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][seg] || [c, x, 0];
-    return [Math.round((t[0] + m) * 255), Math.round((t[1] + m) * 255), Math.round((t[2] + m) * 255)];
+    return hsl2rgb((h * 60 + 360) % 360, 0.78, 0.5);
   }
 
-  // Zwei Ebenen, die überblenden: Verläufe lassen sich nicht animieren, Deckkraft schon.
+  // Feste Farbe pro Name, für Apps ohne Icon.
+  function nameColour(name) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return hsl2rgb(h % 360, 0.45, 0.36);
+  }
+
+  function initials(title) {
+    const words = String(title || '?').split(/[\s\-_.:+]+/).filter(Boolean);
+    if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+    const w = words[0] || '?';
+    return w[0].toUpperCase() + (w[1] || '');
+  }
+
   // Farbschein. Zwei kleine Canvas werden abwechselnd bemalt und überblendet; der
   // Grafikchip streckt sie auf Bildschirmgröße. Die Farbe geht nur an die zwei
   // Stellen, die sie brauchen (Eyebrow und Icon im Fokus), nicht an <html> –
@@ -292,6 +312,10 @@
       ? h + ':' + pad(d.getMinutes())
       : ((h % 12) || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' AM' : ' PM'));
     setText('date', DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()]);
+    setText('sclock', $('clock').textContent);
+    setText('sdate', $('date').textContent);
+    const from = parseInt(settings.night, 10);
+    document.body.classList.toggle('night', !isNaN(from) && (h >= from || h < 6));
     const when = document.querySelector('#recent .when');
     if (when && recent && when.textContent !== ago(recent.t)) when.textContent = ago(recent.t);
   }
@@ -390,7 +414,7 @@
     setText('title', h.title || '');
     $('title').classList.toggle('long', String(h.title || '').length > 16);
     setText('sub', h.sub || '');
-    setText('hint', h.hint || '◀ ▶ wählen · OK öffnen');
+    setText('hint', moving ? '◀ ▶ verschieben · OK oder Zurück: fertig' : (h.hint || ''));
     if (h.iconUrl) {
       setGlow(h.colour || null);
       iconColour(h.iconUrl, (c) => { if (heroKey === item.key) setGlow(c || h.colour || null); });
@@ -445,7 +469,7 @@
   // Alles laden; neu gebaut wird nur, wenn sich Daten oder Einstellungen geändert haben
   // (z. B. bei jeder Rückkehr zum Startbildschirm sonst unnötig).
   let builtSig = '';
-  const curSig = () => JSON.stringify([settings, data, tvFavs, chAll]);
+  const curSig = () => JSON.stringify([settings, data, tvFavs, chAll, appOrder]);
   function loadAll(force) {
     loadCatalogue(() => loadChannels(() => loadHa(() => {
       if (force !== true && curSig() === builtSig && rows.length) return;
@@ -458,32 +482,42 @@
   const opener = (kind, id) => () => GH.open(kind, id, done);
 
   // Großes App-Icon. Die Bühne zeigt den Namen, deshalb kein Text unter dem Icon.
-  function appItem(a, pos, total) {
+  // Ohne (ladbares) Icon: farbige Kachel mit Anfangsbuchstaben statt grauem Platzhalter.
+  function appItem(a) {
     const el = document.createElement('div');
     el.className = 'ic';
     const isPage = String(a.id).indexOf('page:') === 0;
-    const fallback = '<div class="fb">' + icon(isPage ? 'web' : 'apps') + '</div>';
+    const tint = nameColour(a.title || a.id);
+    const fallback = isPage ? '<div class="fb">' + icon('web') + '</div>'
+      : '<div class="fb init" style="background:rgb(' + tint.join(',') + ')">' + esc(initials(a.title)) + '</div>';
+    const item = {
+      key: 'app:' + a.id,
+      el: el,
+      app: a,
+      hero: {
+        eyebrow: () => {
+          if (recent && recent.id === a.id) return 'Zuletzt geöffnet · ' + ago(recent.t);
+          const row = rowOf(item);
+          const list = row ? row.items.filter((x) => x.app) : [];
+          return (isPage ? 'Webseite · ' : 'App ') + (list.indexOf(item) + 1) + ' von ' + list.length;
+        },
+        title: a.title,
+        sub: isPage ? 'Öffnet im gewählten Browser' : '',
+        iconUrl: a.icon || null,
+        colour: a.icon ? null : tint
+      },
+      open: () => { remember(a); GH.open('app', a.id, done); },
+      hold: () => startMove(item)
+    };
     if (a.icon) {
       const img = document.createElement('img');
       img.src = a.icon;
-      img.onerror = () => { el.innerHTML = fallback; };
+      img.onerror = () => { el.innerHTML = fallback; item.hero.colour = tint; item.hero.iconUrl = null; };
       el.appendChild(img);
     } else {
       el.innerHTML = fallback;
     }
-    return {
-      key: 'app:' + a.id,
-      el: el,
-      hero: {
-        // erst beim Anzeigen ausgewertet, damit „vor X“ ohne Neuaufbau aktuell bleibt
-        eyebrow: () => (recent && recent.id === a.id ? 'Zuletzt geöffnet · ' + ago(recent.t)
-          : (isPage ? 'Webseite · ' : 'App ') + pos + ' von ' + total),
-        title: a.title,
-        sub: isPage ? 'Öffnet im gewählten Browser' : '',
-        iconUrl: a.icon
-      },
-      open: () => { remember(a); GH.open('app', a.id, done); }
-    };
+    return item;
   }
 
   function lgHomeItem() {
@@ -536,7 +570,7 @@
         eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (fav ? ' · Favorit' : '') + (c.group ? ' · ' + c.group : ''),
         title: c.title,
         sub: tuner ? base + ' · ' + holdText : base,
-        hint: tuner ? '◀ ▶ wählen · OK schaltet ein · OK lang: Favorit' : '',
+        hint: tuner ? 'OK lang: Favorit' : '',
         iconUrl: c.logo || null
       },
       open: opener(kind, c.id),
@@ -569,7 +603,7 @@
         title: toAll ? 'Alle Sender' : 'Nur Favoriten',
         sub: toAll ? 'Zeigt alle ' + n + ' Sender. Dort mit langem OK Favoriten markieren.'
           : 'Zeigt wieder nur deine ' + n + ' Favoriten.',
-        hint: '◀ ▶ wählen · OK umschalten'
+        hint: ''
       },
       open: () => {
         chAll = toAll;
@@ -637,7 +671,7 @@
         title: e.name || e.id,
         sub: [state, verb, e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''].filter(Boolean).join(' · '),
         colour: e.active ? (isLight ? e.rgb : [255, 184, 107]) : [110, 130, 165],
-        hint: '◀ ▶ wählen · ' + verb + (e.adjustable && !e.readOnly ? ' · CH +/− stellt ein' : '')
+        hint: e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''
       },
       open: () => {
         if (e.readOnly) return toast((e.name || e.id) + ': nur Anzeige');
@@ -690,19 +724,87 @@
       track.appendChild(it.el);
       // Nur echte Zeigerbewegung zählt: Rutscht der Inhalt beim Blättern unter dem
       // stehenden Zeiger weg, meldet der Browser ebenfalls „mouseover“.
-      const hover = () => { if (pointerActive) { goalX = null; focus(rows.indexOf(row), c, false); } };
+      const hover = () => { if (pointerActive && !moving) { goalX = null; focus(rows.indexOf(row), row.items.indexOf(it), false); } };
       it.el.addEventListener('mouseover', hover);
       it.el.addEventListener('mousemove', hover);
-      it.el.addEventListener('click', () => { focus(rows.indexOf(row), c, false); it.open(); });
+      it.el.addEventListener('click', () => { if (moving) return endMove(); focus(rows.indexOf(row), row.items.indexOf(it), false); it.open(); });
     });
     return row;
   }
 
+  // Zur Tageszeit passende Geräte und Szenen rücken nach vorn (erkannt am Namen).
+  const DAYPARTS = [
+    [5, 10, /morgen|früh|hell|aufsteh/i],
+    [17, 22, /tv|film|kino|abend|fernseh|gemütlich|gedimmt/i],
+    [22, 29, /nacht|schlaf|bett/i]
+  ];
+  function daypart() {
+    const h = new Date().getHours();
+    const hh = h < 5 ? h + 24 : h;
+    return DAYPARTS.findIndex((p) => hh >= p[0] && hh < p[1]);
+  }
+  function smartSort(list) {
+    const i = settings.haSmart ? daypart() : -1;
+    if (i === -1) return list;
+    const hit = list.filter((e) => DAYPARTS[i][2].test(e.name || e.id));
+    return hit.concat(list.filter((e) => hit.indexOf(e) === -1));
+  }
+
   function haRow() {
-    return makeRow('ha', 'Zuhause', data.ha.length ? data.ha.map(haItem) : [haSetupItem()], true);
+    return makeRow('ha', 'Zuhause', data.ha.length ? smartSort(data.ha).map(haItem) : [haSetupItem()], true);
+  }
+
+  // Eigene Reihenfolge (am Fernseher per langem OK verschoben); neue Apps hinten.
+  function sortApps(list) {
+    const rank = {};
+    appOrder.forEach((id, i) => { rank[id] = i; });
+    const pos = (a, i) => (Object.prototype.hasOwnProperty.call(rank, a.id) ? rank[a.id] : 1e6 + i);
+    return list.map((a, i) => [a, pos(a, i)]).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+  }
+
+  const rowOf = (item) => rows.find((r) => r.items.indexOf(item) !== -1) || null;
+
+  // ================================================================ Apps verschieben
+  // OK lang auf einer App hebt sie an; ◀ ▶ verschiebt sie, OK/Zurück/▲/▼ setzt sie ab.
+
+  let appOrder = [];   // App-IDs in eigener Reihenfolge
+  let moving = null;   // angehobener Eintrag
+
+  function startMove(item) {
+    moving = item;
+    item.el.classList.add('moving');
+    heroKey = '';
+    showHero(item);
+  }
+
+  function moveApp(step) {
+    const row = rows[rowIdx];
+    const i = row.items.indexOf(moving), j = i + step;
+    if (i === -1 || j < 0 || j >= row.items.length || !row.items[j].app) return;
+    row.items.splice(i, 1);
+    row.items.splice(j, 0, moving);
+    const next = row.items[j + 1];
+    row.track.insertBefore(moving.el, next ? next.el : null);
+    focusedEl = null;
+    focus(rowIdx, j);
+  }
+
+  function endMove() {
+    if (!moving) return;
+    moving.el.classList.remove('moving');
+    const item = moving;
+    moving = null;
+    const ids = [];
+    rows.forEach((r) => r.items.forEach((it) => { if (it.app) ids.push(it.app.id); }));
+    appOrder = ids;
+    if (GH.storage) GH.storage.set('appOrder', ids, () => {});
+    builtSig = curSig();
+    showHero(item);
+    toast('Reihenfolge gespeichert');
   }
 
   function build() {
+    if (moving) { moving = null; }
     const old = rows[rowIdx];
     const oldRowId = old ? old.id : null;
     const oldKey = old && old.items[old.col] ? old.items[old.col].key : null;
@@ -710,12 +812,12 @@
 
     const main = [], more = [];
     data.apps.forEach((a) => (a.folder ? more : main).push(a));
-    const appList = settings.moreApps === 'end' ? main.concat(more) : main;
+    const appList = sortApps(settings.moreApps === 'end' ? main.concat(more) : main);
 
-    const apps = makeRow('apps', 'Apps', appList.map((a, i) => appItem(a, i + 1, appList.length)).concat([lgHomeItem()]), false);
+    const apps = makeRow('apps', 'Apps', appList.map(appItem).concat([lgHomeItem()]), false);
     const ha = settings.showHa ? haRow() : null;
     const rest = [
-      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map((a, i) => appItem(a, i + 1, more.length)), false) : null,
+      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', sortApps(more).map(appItem), false) : null,
       settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputItem), true) : null,
       settings.channels !== 'off' ? channelRow() : null
     ];
@@ -749,7 +851,7 @@
   }
 
   // Nur die Zuhause-Reihe neu aufbauen (Zustände ändern sich oft).
-  const haSig = () => data.haStatus + JSON.stringify(data.ha);
+  const haSig = () => data.haStatus + daypart() + JSON.stringify(data.ha);
 
   function refreshHa() {
     if (!settings.showHa || !GH.ha || covered) return;
@@ -857,7 +959,7 @@
     if (e.screenX === lastX && e.screenY === lastY) return;
     const first = lastX === -1;
     lastX = e.screenX; lastY = e.screenY;
-    if (!first) pointerActive = true;
+    if (!first) { pointerActive = true; activity(); }
   }, true);
 
   const appsIndex = () => Math.max(0, rows.findIndex((x) => x.id === 'apps'));
@@ -872,6 +974,93 @@
   function current() {
     const row = rows[rowIdx];
     return row ? row.items[row.col] : null;
+  }
+
+  // ================================================================ Einbrennschutz
+  // Nach einigen Minuten ohne Bedienung wird alles ausgeblendet bis auf Hintergrund und
+  // eine gedimmte Uhr, die jede Minute ihren Platz wechselt. Die erste Taste weckt nur.
+
+  let idleTimer = null, saverTimer = null, idle = false;
+
+  function armIdle() {
+    clearTimeout(idleTimer);
+    const min = parseInt(settings.saver, 10);
+    if (!min || covered) return;
+    idleTimer = setTimeout(goIdle, min * 60000);
+  }
+
+  function placeSaver() {
+    const el = $('saver');
+    el.style.left = (6 + Math.random() * 52) + 'vw';
+    el.style.top = (8 + Math.random() * 60) + 'vh';
+    // Kinder einblenden: so bleibt die gedimmte Deckkraft des Containers erhalten.
+    for (let i = 0; i < el.children.length; i++) {
+      if (el.children[i].animate) el.children[i].animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1500 });
+    }
+  }
+
+  function goIdle() {
+    idle = true;
+    numCancel();
+    placeSaver();
+    document.body.classList.add('idle');
+    clearInterval(saverTimer);
+    saverTimer = setInterval(placeSaver, 60000);
+  }
+
+  // Bedienung: true, wenn sie nur geweckt hat (Taste dann nicht weiter auswerten).
+  function activity() {
+    const woke = idle;
+    if (idle) {
+      idle = false;
+      document.body.classList.remove('idle');
+      clearInterval(saverTimer);
+    }
+    armIdle();
+    return woke;
+  }
+
+  // ================================================================ Zifferntasten
+  // Ziffern tippen springt direkt zum Sender: nach 1,5 s Pause oder mit OK.
+
+  let numBuf = '', numTimer = null;
+
+  function numKey(d) {
+    numBuf = (numBuf + d).slice(-4);
+    const pad = $('numpad');
+    pad.textContent = numBuf;
+    pad.classList.remove('hidden');
+    clearTimeout(numTimer);
+    numTimer = setTimeout(numGo, 1500);
+  }
+
+  function numCancel() {
+    clearTimeout(numTimer);
+    numBuf = '';
+    $('numpad').classList.add('hidden');
+  }
+
+  function numGo() {
+    const want = numBuf;
+    numCancel();
+    if (!want) return;
+    findChannel(want, (kind, c) => {
+      if (!c) return toast('Sender ' + want + ' gibt es nicht');
+      toast(c.number + ' · ' + c.title);
+      GH.open(kind, c.id, done);
+    });
+  }
+
+  function findChannel(num, cb) {
+    const n = parseInt(num, 10);
+    const match = (list) => list.find((c) => String(c.number) === num) || list.find((c) => parseInt(c.number, 10) === n) || null;
+    if (settings.channels === 'iptv' && GH.iptv) {
+      return GH.iptv.channels((err, list) => cb('iptv', !err && list ? match(list) : null));
+    }
+    const cached = data.channelKind === 'channel' ? match(data.channels) : null;
+    if (cached) return cb('channel', cached);
+    if (!GH.channels) return cb(null, null);
+    GH.channels((err, list) => cb('channel', !err && list ? match(list) : null));
   }
 
   // Langes OK: Hält man OK länger als HOLD_MS, gilt das als „halten“ (Favorit), sonst
@@ -891,6 +1080,25 @@
 
   document.addEventListener('keydown', (e) => {
     pointerActive = false;
+    if (activity()) { e.preventDefault(); return; }
+    const digit = e.keyCode >= 48 && e.keyCode <= 57 ? e.keyCode - 48 : e.keyCode >= 96 && e.keyCode <= 105 ? e.keyCode - 96 : -1;
+    if (digit !== -1 && !moving) { numKey(digit); e.preventDefault(); return; }
+    if (numBuf) {
+      if (e.keyCode === 13) numGo();
+      else if (e.keyCode === 461 || e.keyCode === 27 || e.keyCode === 8) numCancel();
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (moving) {
+      // Halten des OK, das das Verschieben gestartet hat, beendet es nicht gleich wieder.
+      if (e.keyCode === 13 && (e.repeat || (okHeld && Date.now() - okLast < 400))) { okLast = Date.now(); e.preventDefault(); return; }
+      if (e.keyCode === 37 || e.keyCode === 39) moveApp(e.keyCode === 39 ? 1 : -1);
+      else if ([13, 461, 27, 8, 38, 40].indexOf(e.keyCode) !== -1) { if (!e.repeat) endMove(); }
+      else return;
+      e.preventDefault();
+      return;
+    }
     if (e.keyCode !== 13 && okTimer) { clearTimeout(okTimer); okTimer = null; okItem = null; }
     const it = current();
     switch (e.keyCode) {
@@ -952,11 +1160,15 @@
   GH.onCovered((isCovered) => {
     covered = isCovered;
     clearInterval(clockTimer);
+    if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
+    activity(); // Einbrennschutz beenden bzw. neu starten
     if (!covered) { startClock(); loadAll(); }
   });
 
   if (GH.onWheel) {
     GH.onWheel((step, direction) => {
+      if (activity()) return;
+      if (moving) return direction === 'vertical' ? endMove() : moveApp(step > 0 ? 1 : -1);
       if (direction === 'vertical') moveRow(step);
       else moveCol(step);
     });

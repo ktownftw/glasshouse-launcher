@@ -11,12 +11,20 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
   (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
-- **Reihen:** Apps und Weitere Apps als große Icons; Zuhause (Home Assistant),
-  Eingänge und Sender als Pillen
+- **Reihen:** Apps als große Icons (Apps ohne Icon als farbige Kachel mit Initialen);
+  Zuhause (Home Assistant), Eingänge und Sender als Pillen
+- **Einbrennschutz:** Nach einigen Minuten ohne Bedienung bleibt nur der Hintergrund und eine
+  gedimmte Uhr, die jede Minute wandert. Die erste Taste weckt nur, sie löst nichts aus.
+- **Nachtmodus:** Abends bis 6 Uhr gedämpfter Farbschein und dunklerer Hintergrund
+- **Zuhause nach Tageszeit:** Passende Szenen rücken nach vorn – abends TV/Film/Kino,
+  nachts Nacht/Schlafen, morgens Morgen/Hell (erkannt am Namen)
 
 ## Bedienung
 
 - Pfeile bewegen, OK öffnet bzw. schaltet, Zurück springt an den Anfang
+- Beim Wechsel der Reihe landet der Fokus direkt darunter bzw. darüber
+- Zifferntasten: Sendernummer tippen, nach 1,5 s (oder mit OK) wird umgeschaltet
+- Apps sortieren: OK eine Sekunde auf einer App halten, mit ◀ ▶ verschieben, OK setzt sie ab
 - CH +/− dimmt Licht, fährt Rollläden bzw. stellt die Temperatur
 - TV-Favoriten: OK eine Sekunde halten markiert einen Sender (oder nimmt ihn wieder heraus).
   Gibt es Favoriten, zeigt die Sender-Reihe nur diese; „Alle Sender“ am Ende klappt die
@@ -27,8 +35,11 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 ## Im Dashboard einstellbar (Home → Home customisation)
 
 Akzentfarbe, Hintergrundbild, 24-Stunden-Uhr, Wetter, Farbschein, zuletzt geöffnete App,
-Sender-Reihe (IPTV/Tuner/aus), Eingänge, Home Assistant und Position seiner Reihe,
-Ordner „Weitere Apps“, Icon-Größe.
+Sender-Reihe (Tuner/IPTV/aus), Eingänge, Home Assistant und Position seiner Reihe,
+Ordner „Weitere Apps“ (Standard: hinter den Apps), Icon-Größe, Einbrennschutz (aus/3/10 Min.),
+Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit.
+
+TV-Favoriten und die eigene App-Reihenfolge werden am Fernseher festgelegt und im Launcher gespeichert.
 
 Die Geräte der Reihe „Zuhause“ kommen aus Glasshouse: Dashboard → **Home Assistant** →
 verbinden, dann unter **Home Assistant control bar** Geräte hinzufügen.
@@ -42,6 +53,23 @@ verbinden, dann unter **Home Assistant control bar** Geräte hinzufügen.
 Im Glasshouse-Dashboard unter **Home → Custom** hochladen oder über den GitHub-Link installieren.
 Läuft ab **webOS 5** (Chromium 68).
 
+## Testen
+
+```sh
+npm install && npx playwright install chromium   # einmalig
+npm test                                         # alle Prüfungen im Desktop-Chromium
+npm test -- --perf                               # zusätzlich Messung mit gedrosselter CPU
+```
+
+`tests/mock.js` baut `window.Glasshouse` mit Beispieldaten nach. GitHub führt die Tests bei jedem
+Push aus (`.github/workflows/tests.yml`).
+
+## Neue Version veröffentlichen
+
+1. Version in `appinfo.json` (und `package.json`) erhöhen, committen.
+2. Marke setzen und pushen: `git tag v1.1.0 && git push origin v1.1.0`
+3. GitHub baut das ZIP und legt ein Release an (`.github/workflows/release.yml`).
+
 ## Dateien
 
 | Datei | Zweck |
@@ -53,4 +81,5 @@ Läuft ab **webOS 5** (Chromium 68).
 | `appinfo.json` | Titel und Startseite |
 | `images/wallpaper.jpg` | Standard-Hintergrund (im Dashboard austauschbar) |
 | `fonts/` | Inter als verkleinerte WOFF2-Dateien (SIL Open Font License, siehe `fonts/OFL.txt`) |
+| `tests/` | Testumgebung mit nachgebautem Glasshouse (nicht im Paket) |
 | `mockups/` | Entwürfe der vier Design-Richtungen (nicht im Paket) |

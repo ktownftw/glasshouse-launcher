@@ -1,0 +1,13 @@
+{
+  "name": "unser-launcher",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Eigener Startbildschirm für Glasshouse auf LG-webOS-Fernsehern",
+  "scripts": {
+    "test": "node tests/run.js",
+    "build": "sh build.sh"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

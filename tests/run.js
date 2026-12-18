@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+/*
+ * Prüft den Launcher im Desktop-Chromium mit nachgebautem Glasshouse (tests/mock.js).
+ *
+ *   npm install            (einmalig: Playwright)
+ *   npx playwright install chromium
+ *   npm test               (alle Prüfungen)
+ *   npm test -- --perf     (zusätzlich Messung mit 6x gedrosselter CPU, ≈ TV)
+ *
+ * Die Uhr der Seite ist für die Tests auf einen festen Zeitpunkt gestellt, damit
+ * Nachtmodus, Tageszeit-Sortierung und Einbrennschutz immer gleich ablaufen.
+ */
+'use strict';
+const path = require('path');
+const { chromium } = require('playwright');
+
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const MOCK = path.join(__dirname, 'mock.js');
+const DAY = '2026-12-18T15:00:00';
+const NIGHT = '2026-12-18T23:05:00';
+
+let failed = 0;
+function check(name, ok, detail) {
+  console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok ? '' : '  →  ' + JSON.stringify(detail)));
+  if (!ok) failed++;
+}
+
+async function launch(browser, opts) {
+  opts = opts || {};
+  const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.clock.install({ time: new Date(opts.time || DAY) });
+  if (opts.store) await p.addInitScript((s) => { window.__initStore = s; }, opts.store);
+  await p.addInitScript({ path: MOCK });
+  await p.goto(URL);
+  await p.clock.runFor(1500);
+  await p.waitForTimeout(300);
+  p.ev = (f, arg) => p.evaluate(f, arg);
+  p.key = async (k, n) => { for (let i = 0; i < (n || 1); i++) { await p.keyboard.press(k); await p.clock.runFor(50); await p.waitForTimeout(60); } };
+  p.settle = () => p.waitForTimeout(350);
+  p.longOk = async () => { await p.keyboard.down('Enter'); await p.clock.runFor(900); await p.keyboard.up('Enter'); await p.clock.runFor(100); };
+  p.title = () => p.ev(() => document.getElementById('title').textContent);
+  return p;
+}
+
+async function start(b) {
+  console.log('Start');
+  const p = await launch(b);
+  check('Fokus auf der zuletzt geöffneten App', (await p.title()) === 'Netflix', await p.title());
+  check('Bühne ohne Hinweis „OK startet die App“', (await p.ev(() => document.getElementById('sub').textContent)) === '');
+  check('kein Hinweis unten rechts bei Apps', (await p.ev(() => document.getElementById('hint').textContent)) === '');
+  check('App ohne Icon: farbige Kachel mit Initialen', (await p.ev(() => { const f = document.querySelector('.fb.init'); return f && f.textContent; })) === 'MR');
+  check('„Weitere Apps“ hinter den Apps', (await p.ev(() => [...document.querySelectorAll('.row h2')].map((h) => h.textContent).join('/'))) === 'Apps/Zuhause/Eingänge/Sender');
+  check('englische Zustände übersetzt', (await p.ev(() => document.querySelector('.row-ha').textContent)).indexOf('Steckdose FensterlichtAus') !== -1);
+  check('Eingang ohne HDMI-Port ohne Schild', (await p.ev(() => [...document.querySelectorAll('.row-inputs .pl')].pop().textContent)) === 'AirPlay');
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+}
+
+async function navigation(b) {
+  console.log('Navigation');
+  const p = await launch(b);
+  // Zeiger steht über den Reihen: darf beim Blättern den Fokus nicht übernehmen.
+  await p.mouse.move(1000, 800); await p.mouse.move(1010, 805);
+  let fails = [];
+  const apps = await p.ev(() => document.querySelectorAll('.row-apps .ic').length);
+  for (let start = 0; start < apps; start++) {
+    await p.key('Escape', 2); await p.key('ArrowUp', 3); await p.key('ArrowLeft', 14);
+    await p.key('ArrowRight', start); await p.settle();
+    const from = await p.title();
+    for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp']) { await p.key(k); await p.settle(); }
+    const back = await p.title();
+    if (back !== from) fails.push(from + ' → ' + back);
+  }
+  check('runter und wieder hoch landet bei derselben App (alle ' + apps + ')', !fails.length, fails);
+  await p.key('ArrowDown'); await p.settle();
+  const before = await p.title();
+  await p.settle();
+  check('Fokus springt nicht unter stehendem Zeiger', (await p.title()) === before);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+}
+
+async function home(b) {
+  console.log('Zuhause');
+  const p = await launch(b);
+  await p.key('ArrowDown'); await p.key('ArrowLeft', 10); await p.key('ArrowRight'); await p.settle();
+  check('Fokus auf Wohnzimmer', (await p.title()) === 'Wohnzimmer', await p.title());
+  check('Hinweis CH +/− bei dimmbarem Licht', (await p.ev(() => document.getElementById('hint').textContent)) === 'CH +/− stellt ein');
+  await p.key('Enter'); await p.clock.runFor(600);
+  check('OK schaltet das Gerät', (await p.ev(() => __opened.join())).indexOf('ha:light.wohnzimmer') !== -1);
+  // Ohne Änderung wird die Reihe bei weiteren Abfragen nicht neu gebaut.
+  await p.ev(() => { window.__mut = 0; new MutationObserver((m) => { window.__mut += m.length; }).observe(document.getElementById('rows'), { childList: true, subtree: true }); });
+  for (let i = 0; i < 6; i++) await p.ev(() => window.__gh.beat({ covered: false, info: [] }));
+  await p.clock.runFor(500);
+  check('keine Neuaufbauten ohne Änderung', (await p.ev(() => window.__mut)) === 0, await p.ev(() => window.__mut));
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+}
+
+async function favourites(b) {
+  console.log('TV-Favoriten');
+  const p = await launch(b);
+  const row = () => p.ev(() => document.querySelector('.row-channels h2').textContent + ' = ' + [...document.querySelectorAll('.row-channels .pl')].map((e) => e.textContent).join('|'));
+  await p.key('ArrowDown', 4); await p.key('ArrowLeft', 14); await p.settle();
+  check('ohne Favoriten alle Sender', (await row()).indexOf('Sender = 1Das Erste|2ZDF') === 0, await row());
+  await p.longOk();
+  check('langes OK markiert, öffnet nicht', (await row()).indexOf('Sender · alle = Nur Favoriten1|1Das Erste★') === 0 && !(await p.ev(() => __opened.length)), await row());
+  await p.key('ArrowRight', 3); await p.longOk();
+  await p.key('ArrowLeft', 6); await p.key('Enter');
+  check('„Nur Favoriten“ zeigt die Favoriten', (await row()) === 'Sender · Favoriten = 1Das Erste★|4arte★|Alle Sender12', await row());
+  check('Fokus auf dem ersten Favoriten', (await p.title()) === 'Das Erste', await p.title());
+  await p.keyboard.down('Enter'); await p.keyboard.up('Enter'); await p.clock.runFor(100);
+  check('kurzes OK schaltet ein', (await p.ev(() => __opened.join())) === 'channel:c1', await p.ev(() => __opened.join()));
+  check('Favoriten gespeichert', JSON.stringify(await p.ev(() => __store.tvFavs)) === '["c1","c4"]', await p.ev(() => __store.tvFavs));
+  // Gehaltenes OK mit Tastenwiederholung schaltet nur einmal um.
+  await p.keyboard.down('Enter');
+  for (let i = 0; i < 12; i++) { await p.clock.runFor(100); await p.keyboard.down('Enter'); }
+  await p.keyboard.up('Enter'); await p.clock.runFor(100);
+  check('Halten mit Wiederholung: genau einmal', (await row()) === 'Sender · Favoriten = 4arte★|Alle Sender12', await row());
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+  const q = await launch(b, { store: { tvFavs: ['c5', 'c2', 'gibtsnicht'] } });
+  check('Favoriten nach Neustart wieder da', (await q.ev(() => [...document.querySelectorAll('.row-channels .pl')].map((e) => e.textContent).join('|'))) === '53sat★|2ZDF★|Alle Sender12');
+  await q.close();
+}
+
+async function numbers(b) {
+  console.log('Zifferntasten');
+  const p = await launch(b);
+  await p.key('1'); await p.key('2');
+  check('Eingabe wird angezeigt', (await p.ev(() => document.getElementById('numpad').textContent)) === '12');
+  await p.clock.runFor(1600);
+  check('nach Pause wird Sender 12 eingeschaltet', (await p.ev(() => __opened.join())) === 'channel:c12', await p.ev(() => __opened.join()));
+  await p.key('9'); await p.key('9'); await p.key('Enter');
+  check('unbekannte Nummer meldet sich', (await p.ev(() => document.getElementById('toast').textContent)) === 'Sender 99 gibt es nicht');
+  await p.key('3'); await p.key('Escape');
+  await p.clock.runFor(2000);
+  check('Zurück bricht die Eingabe ab', (await p.ev(() => __opened.length)) === 1);
+  await p.close();
+}
+
+async function reorder(b) {
+  console.log('Apps sortieren');
+  const p = await launch(b);
+  await p.longOk();
+  check('langes OK hebt die App an', await p.ev(() => !!document.querySelector('.ic.moving')));
+  await p.key('ArrowRight', 2); await p.key('Enter');
+  check('verschoben und gespeichert', (await p.ev(() => (__store.appOrder || []).slice(0, 4).join())) === 'ard,youtube,disney,netflix', await p.ev(() => __store.appOrder));
+  check('nichts geöffnet', !(await p.ev(() => __opened.length)));
+  await p.close();
+  const q = await launch(b, { store: { appOrder: ['spotify', 'ard'] } });
+  await q.key('ArrowLeft', 14); await q.settle();
+  check('Reihenfolge nach Neustart: eigene App zuerst', (await q.title()) === 'Spotify', await q.title());
+  await q.key('ArrowRight'); await q.settle();
+  check('danach die zweite eigene, dann der Rest', (await q.title()) === 'ARD Mediathek', await q.title());
+  await q.close();
+}
+
+async function saverNight(b) {
+  console.log('Nachtmodus, Tageszeit, Einbrennschutz');
+  const p = await launch(b, { time: NIGHT });
+  check('Nachtmodus um 23:05', await p.ev(() => document.body.classList.contains('night')));
+  check('„Gute Nacht“ rückt nachts nach vorn', (await p.ev(() => document.querySelector('.row-ha .pl').textContent)).indexOf('Gute Nacht') === 0);
+  const before = await p.title();
+  await p.clock.runFor(3 * 60000 + 1000);
+  check('nach 3 Minuten Einbrennschutz', await p.ev(() => document.body.classList.contains('idle')));
+  await p.key('ArrowRight');
+  check('erste Taste weckt nur', (await p.ev(() => !document.body.classList.contains('idle'))) && (await p.title()) === before);
+  await p.close();
+  const q = await launch(b);
+  check('tagsüber kein Nachtmodus', await q.ev(() => !document.body.classList.contains('night')));
+  await q.close();
+}
+
+async function perf(b) {
+  console.log('Leistung (6x gedrosselte CPU)');
+  const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  await p.addInitScript({ path: MOCK });
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await p.goto(URL);
+  await p.waitForTimeout(2000);
+  const lat = [];
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowLeft']) {
+    const s = await p.evaluate(() => performance.now());
+    await p.keyboard.press(k);
+    lat.push(await p.evaluate((t) => new Promise((r) => requestAnimationFrame(() => r(performance.now() - t))), s));
+    await p.waitForTimeout(150);
+  }
+  lat.sort((x, y) => x - y);
+  console.log('    Taste bis Bild: Median ' + lat[lat.length >> 1].toFixed(0) + ' ms, langsamste ' + lat[lat.length - 1].toFixed(0) + ' ms');
+  await p.close();
+}
+
+(async () => {
+  const b = await chromium.launch();
+  try {
+    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight]) await t(b);
+    if (process.argv.indexOf('--perf') !== -1) await perf(b);
+  } finally {
+    await b.close();
+  }
+  console.log(failed ? '\n' + failed + ' Prüfung(en) fehlgeschlagen' : '\nAlle Prüfungen bestanden');
+  process.exit(failed ? 1 : 0);
+})();
