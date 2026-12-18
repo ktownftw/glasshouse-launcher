@@ -336,6 +336,32 @@
         esc((l.before || '') + (l.value === undefined ? '' : l.value)) + unit + '</div>' + spark(history[l.label]);
       $('bento').insertBefore(card, $('recent'));
     });
+    infoCount = list.length;
+    showHomeCard();
+  }
+
+  // Ersatzkarte „Zuhause“: füllt die Lücke, solange keine Info-Werte da sind, und
+  // zählt, was in der Zuhause-Reihe gerade an ist. Szenen, Skripte, Kameras und
+  // Knöpfe haben keinen Dauerzustand und zählen nicht mit.
+  let infoCount = 0, homeSig = '';
+  const STATELESS = { scene: 1, script: 1, camera: 1, button: 1 };
+  function showHomeCard() {
+    const card = $('homecard');
+    const list = data.ha.filter((e) => !STATELESS[e.domain] && !e.readOnly && !e.error);
+    if (infoCount || !settings.showHa || data.haStatus !== 'ok' || !list.length) {
+      card.classList.add('hidden');
+      homeSig = '';
+      return;
+    }
+    const on = list.filter((e) => e.active);
+    const sig = on.map((e) => e.id).join();
+    if (sig === homeSig && !card.classList.contains('hidden')) return;
+    homeSig = sig;
+    card.classList.toggle('on', on.length > 0);
+    card.innerHTML = '<div class="k">Zuhause</div>' +
+      '<div class="big">' + (on.length ? on.length + '<small>an</small>' : 'Alles aus') + '</div>' +
+      '<div class="k names">' + (on.length ? esc(on.map((e) => e.name || e.id).join(', ')) : list.length + ' Geräte bereit') + '</div>';
+    card.classList.remove('hidden');
   }
 
   function spark(h) {
@@ -429,12 +455,13 @@
   // haStatus: 'ok' | 'empty' (nicht verbunden oder keine Geräte) | 'error' | 'old' (Glasshouse zu alt)
   function loadHa(cb) {
     data.ha = [];
-    if (!settings.showHa) return cb();
-    if (!GH.ha) { data.haStatus = 'old'; return cb(); }
+    if (!settings.showHa) { showHomeCard(); return cb(); }
+    if (!GH.ha) { data.haStatus = 'old'; showHomeCard(); return cb(); }
     GH.ha.entities((err, list) => {
       data.ha = !err && list ? list : [];
       data.haStatus = err ? 'error' : (data.ha.length ? 'ok' : 'empty');
       data.haError = err ? (err.message || String(err)) : '';
+      showHomeCard();
       cb();
     });
   }
@@ -456,7 +483,7 @@
   const opener = (kind, id) => () => GH.open(kind, id, done);
 
   // Großes App-Icon. Die Bühne zeigt den Namen, deshalb kein Text unter dem Icon.
-  function appItem(a, rowName) {
+  function appItem(a, pos, total) {
     const el = document.createElement('div');
     el.className = 'ic';
     const isPage = String(a.id).indexOf('page:') === 0;
@@ -474,9 +501,10 @@
       el: el,
       hero: {
         // erst beim Anzeigen ausgewertet, damit „vor X“ ohne Neuaufbau aktuell bleibt
-        eyebrow: () => (recent && recent.id === a.id ? 'Zuletzt geöffnet · ' + ago(recent.t) : rowName),
+        eyebrow: () => (recent && recent.id === a.id ? 'Zuletzt geöffnet · ' + ago(recent.t)
+          : (isPage ? 'Webseite · ' : 'App ') + pos + ' von ' + total),
         title: a.title,
-        sub: isPage ? 'Webseite · öffnet im gewählten Browser' : 'OK startet die App',
+        sub: isPage ? 'Öffnet im gewählten Browser' : '',
         iconUrl: a.icon
       },
       open: () => { remember(a); GH.open('app', a.id, done); }
@@ -620,10 +648,10 @@
     data.apps.forEach((a) => (a.folder ? more : main).push(a));
     const appList = settings.moreApps === 'end' ? main.concat(more) : main;
 
-    const apps = makeRow('apps', 'Apps', appList.map((a) => appItem(a, 'Apps')).concat([lgHomeItem()]), false);
+    const apps = makeRow('apps', 'Apps', appList.map((a, i) => appItem(a, i + 1, appList.length)).concat([lgHomeItem()]), false);
     const ha = settings.showHa ? haRow() : null;
     const rest = [
-      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map((a) => appItem(a, 'Weitere Apps')), false) : null,
+      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map((a, i) => appItem(a, i + 1, more.length)), false) : null,
       settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputItem), true) : null,
       settings.channels !== 'off'
         ? makeRow('channels', data.channelKind === 'iptv' ? 'Sender · IPTV' : 'Sender', data.channels.map((c) => channelItem(c, data.channelKind)), true)

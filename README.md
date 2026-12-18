@@ -8,7 +8,8 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 ## Aufbau
 
 - **Bento-Karten oben:** Uhr, Wetter, bis zu zwei Home-Info-Werte aus Home Assistant
-  (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App
+  (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App. Solange keine
+  Info-Werte eingerichtet sind, zeigt eine Ersatzkarte „Zuhause“, wie viele Geräte an sind
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps und Weitere Apps als große Icons; Zuhause (Home Assistant),
@@ -18,7 +19,7 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 
 - Pfeile bewegen, OK öffnet bzw. schaltet, Zurück springt an den Anfang
 - CH +/− dimmt Licht, fährt Rollläden bzw. stellt die Temperatur
-- Farbtasten: Rot = LG Home · Grün = HA-Leiste · Gelb = IPTV-Guide · Blau = neu laden
+- Farbtasten (ohne Anzeige am Bildschirm): Rot = LG Home · Grün = HA-Leiste · Gelb = IPTV-Guide · Blau = neu laden
 - Magic Remote: Zeiger und Mausrad
 
 ## Im Dashboard einstellbar (Home → Home customisation)
