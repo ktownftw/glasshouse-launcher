@@ -67,8 +67,9 @@ Push aus (`.github/workflows/tests.yml`).
 ## Neue Version veröffentlichen
 
 1. Version in `appinfo.json` (und `package.json`) erhöhen, committen.
-2. Marke setzen und pushen: `git tag v1.1.0 && git push origin v1.1.0`
-3. GitHub baut das ZIP und legt ein Release an (`.github/workflows/release.yml`).
+2. Entweder Marke pushen (`git tag v1.1.0 && git push origin v1.1.0`) oder auf GitHub unter
+   **Releases → Draft a new release** ein Release mit dieser Marke veröffentlichen.
+3. GitHub baut das ZIP und hängt es an das Release (`.github/workflows/release.yml`).
 
 ## Dateien
 

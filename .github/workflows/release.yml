@@ -1,11 +1,17 @@
-# Baut bei einer Versionsmarke (z. B. v1.1.0) das ZIP und hängt es an ein GitHub-Release.
+# Hängt das ZIP an ein GitHub-Release. Startet, wenn eine Versionsmarke (z. B. v1.1.0)
+# gepusht oder ein Release auf GitHub veröffentlicht wird; ein schon vorhandenes Release
+# bekommt das ZIP angehängt bzw. ersetzt.
 # Installieren am Fernseher: Glasshouse → Home → Community → Install from a GitHub link.
 name: Release
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
 permissions:
   contents: write
+concurrency:
+  group: release-${{ github.ref }}
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -18,7 +24,12 @@ jobs:
           if [ "$want" != "$have" ]; then echo "Marke $GITHUB_REF_NAME passt nicht zu appinfo.json ($have)"; exit 1; fi
       - name: ZIP bauen
         run: sh build.sh
-      - name: Release anlegen
+      - name: An Release hängen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/unser-launcher.zip --title "Unser Launcher $GITHUB_REF_NAME" --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/unser-launcher.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/unser-launcher.zip --title "Unser Launcher $GITHUB_REF_NAME" --generate-notes
+          fi
