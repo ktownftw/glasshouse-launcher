@@ -32,8 +32,14 @@
     saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
     haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
-    pixel: true       // Pixel-Logo des gewählten Elements oben rechts
+    pixel: true,      // Pixel-Logo des gewählten Elements oben rechts
+    background: 'own',// Hintergrundbild: 'own' (aus dem Dashboard) oder ein mitgeliefertes
+    snow: 'december', // Schnee: 'off', 'december', 'weather' (wenn es draußen schneit), 'on'
+    showBoard: true,  // Board aus Home Assistant
+    showNews: true,   // Schlagzeilen
+    showBattery: true // Akku der Fernbedienung
   };
+  const BACKGROUNDS = ['nordlicht', 'ozean', 'sonnenuntergang', 'galaxie', 'winterwald', 'graphit'];
   const settings = Object.assign({}, DEFAULTS);
 
   function loadSettings(cb) {
@@ -60,8 +66,17 @@
     pixKey = '';
     if (!settings.showWeather) $('weather').classList.add('hidden');
     if (!settings.glow) setGlow(null);
+    const bg = BACKGROUNDS.indexOf(settings.background) !== -1 ? 'images/bg-' + settings.background + '.jpg' : 'images/wallpaper.jpg';
+    if ($('bg').getAttribute('data-src') !== bg) {
+      $('bg').setAttribute('data-src', bg);
+      $('bg').style.backgroundImage = 'url(' + bg + ')';
+    }
     clock();
     showRecent();
+    showFeed(lastBeat);
+    showBattery(lastBeat && lastBeat.remoteBattery);
+    fitFeed();
+    snowCheck();
   }
 
   // Akzentfarbe: Glasshouse setzt ein <meta name="glasshouse-accent">.
@@ -326,6 +341,7 @@
   let weatherSig = '';
   function showWeather(w) {
     const box = $('weather');
+    if (w && w.condition !== snowWeather) { snowWeather = w.condition; snowCheck(); }
     if (!settings.showWeather || !w || typeof w.temp !== 'number') { box.classList.add('hidden'); weatherSig = ''; return; }
     const sig = [w.condition, Math.round(w.temp), w.city].join('|');
     if (sig === weatherSig) return;
@@ -366,6 +382,7 @@
         esc((l.before || '') + (l.value === undefined ? '' : l.value)) + unit + '</div>' + spark(history[l.label]);
       $('bento').insertBefore(card, $('recent'));
     });
+    fitFeed();
   }
 
   function spark(h) {
@@ -375,6 +392,84 @@
     const span = hi - lo || 1;
     const pts = h.map((p, i) => (i * 200 / (h.length - 1)).toFixed(1) + ',' + (46 - (p.v - lo) / span * 42).toFixed(1)).join(' ');
     return '<svg class="spark" viewBox="0 0 200 50" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>';
+  }
+
+  // Board aus Home Assistant und Schlagzeilen: eine Karte, die alle 9 Sekunden
+  // zum nächsten Eintrag wechselt. Erscheint nur, wenn Glasshouse etwas liefert.
+  let lastBeat = null, feedItems = [], feedIdx = 0, feedSig = '', feedTimer = null;
+  function showFeed(view) {
+    const items = [];
+    const board = settings.showBoard !== false && view && view.board;
+    if (board && board.lines) {
+      board.lines.forEach((l) => {
+        if (l.label || l.value) items.push({ src: board.title || 'Board', label: l.label, value: String(l.value || ''), news: false });
+      });
+    }
+    const news = settings.showNews !== false && view && view.news;
+    if (news) {
+      news.slice(0, 12).forEach((n) => {
+        const t = typeof n === 'string' ? n : n && n.title;
+        if (t) items.push({ src: (n && n.source) || 'Nachrichten', label: '', value: t, news: true });
+      });
+    }
+    const sig = JSON.stringify(items);
+    if (sig === feedSig) return;
+    feedSig = sig;
+    feedItems = items;
+    clearInterval(feedTimer);
+    if (!items.length) { $('feed').classList.add('hidden'); return; }
+    if (feedIdx >= items.length) feedIdx = 0;
+    $('feed').classList.remove('hidden');
+    fitFeed();
+    drawFeed(false);
+    if (items.length > 1) feedTimer = setInterval(() => { if (!covered && !idle) { feedIdx = (feedIdx + 1) % feedItems.length; drawFeed(true); } }, 9000);
+  }
+
+  // Die Karte füllt den Platz, der neben den anderen bleibt; ist er zu schmal,
+  // weicht sie aus, statt unter das Pixel-Logo zu laufen.
+  // Reicht es nicht, macht zuerst der zweite Messwert Platz.
+  function fitFeed() {
+    const card = $('feed');
+    const infos = document.querySelectorAll('#bento .c-info');
+    for (let i = 0; i < infos.length; i++) infos[i].classList.remove('gone');
+    card.classList.remove('tight');
+    if (card.classList.contains('hidden')) return;
+    const min = window.innerHeight * 0.28;
+    for (let i = infos.length - 1; i > 0 && card.offsetWidth < min; i--) infos[i].classList.add('gone');
+    card.classList.toggle('tight', card.offsetWidth < min);
+  }
+
+  function drawFeed(animate) {
+    const it = feedItems[feedIdx];
+    if (!it) return;
+    const card = $('feed');
+    card.classList.toggle('news', it.news);
+    setText('fsrc', it.src);
+    $('ftext').innerHTML = it.label ? '<b>' + esc(it.label) + '</b> <span>·</span> ' + esc(it.value) : esc(it.value);
+    const n = Math.min(feedItems.length, 8);
+    let dots = '';
+    if (n > 1) for (let i = 0; i < n; i++) dots += '<i' + (i === feedIdx % n ? ' class="on"' : '') + '></i>';
+    $('fdots').innerHTML = dots;
+    if (animate && $('ftext').animate) {
+      $('ftext').animate([{ opacity: 0, transform: 'translateY(0.8vh)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+    }
+  }
+
+  // Akku der Fernbedienung unter dem Datum.
+  let battSig = '';
+  function showBattery(b) {
+    const el = $('batt');
+    if (settings.showBattery === false || !b) { el.classList.add('hidden'); battSig = ''; return; }
+    const pct = typeof b.level === 'number' ? b.level : b.step === 'high' ? 90 : b.step === 'mid' ? 50 : 15;
+    const text = typeof b.level === 'number' ? b.level + ' %' : b.step === 'high' ? 'voll' : b.step === 'mid' ? 'halb' : 'schwach';
+    const sig = pct + text + b.low;
+    if (sig === battSig) return;
+    battSig = sig;
+    const w = Math.max(1.5, 13 * pct / 100).toFixed(1);
+    el.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 10.5v3"/>' +
+      '<rect class="lvl" x="4.5" y="8.5" width="' + w + '" height="7" rx="1.2"/></svg>Fernbedienung ' + text + (b.low ? ' · bitte laden' : '');
+    el.classList.toggle('low', !!b.low);
+    el.classList.remove('hidden');
   }
 
   // Zuletzt über den Launcher geöffnete App (Glasshouse liefert das nicht selbst).
@@ -488,7 +583,7 @@
         for (let x = 0; x < N; x++) {
           const i = (y * N + x) * 4;
           if (px[i + 3] < 110) continue;
-          if (bg && Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 90) continue;
+          if (bg && Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 130) continue;
           if (kind === 'tile') {
             const cx = x + 0.5, cy = y + 0.5;
             const dx = Math.max(r0 - cx, 0, cx - (N - r0)), dy = Math.max(r0 - cy, 0, cy - (N - r0));
@@ -499,8 +594,15 @@
           out.push([x, y, col[0], col[1], col[2]]);
         }
       }
-      out.n = N;
-      cb(out);
+      // Einzelne Punkte ohne Nachbarn sind Staub aus Schattierungen im Icon.
+      let res = out;
+      if (kind === 'logo') {
+        const has = {};
+        out.forEach((c) => { has[c[0] + ',' + c[1]] = 1; });
+        res = out.filter((c) => has[(c[0] - 1) + ',' + c[1]] || has[(c[0] + 1) + ',' + c[1]] || has[c[0] + ',' + (c[1] - 1)] || has[c[0] + ',' + (c[1] + 1)]);
+      }
+      res.n = N;
+      cb(res);
     };
     if (h.pixText) {
       g.fillStyle = 'rgb(' + (h.pixBg || glowRgb).join(',') + ')';
@@ -1150,6 +1252,72 @@
     saverTimer = setInterval(placeSaver, 60000);
   }
 
+  // ================================================================ Schneemodus
+  // Flocken als CSS-Animationen (nur transform): die bewegt der Grafikchip,
+  // der Prozessor bleibt für die Bedienung frei. Unten wächst eine Schneedecke.
+
+  let snowOn = false, snowBuilt = false, snowWeather = '', pileTimer = null, pileLevel = 0;
+  let screenOff = false;
+  const FLAKE_SVG = 'url("data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round">' +
+    [0, 60, 120, 180, 240, 300].map((a) => '<g transform="rotate(' + a + ')"><path d="M0 0V-13M0-8l-4-3M0-8l4-3"/></g>').join('') + '</svg>') + '")';
+
+  function buildSnow() {
+    snowBuilt = true;
+    const box = $('snow');
+    let html = '';
+    for (let i = 0; i < 48; i++) {
+      const big = i % 8 === 0, z = Math.random();
+      const size = big ? 2.2 + Math.random() * 1.4 : 0.4 + z * 0.9;     // vh
+      const fall = big ? 16 + Math.random() * 8 : 9 + (1 - z) * 12;     // Sekunden
+      const sway = 2.5 + Math.random() * 3;
+      html += '<i style="left:' + (Math.random() * 100).toFixed(1) + 'vw;animation-duration:' + fall.toFixed(1) +
+        's;animation-delay:-' + (Math.random() * fall).toFixed(1) + 's"><b class="' + (big ? 'star' : 'dot') +
+        '" style="width:' + size.toFixed(2) + 'vh;height:' + size.toFixed(2) + 'vh;opacity:' + (big ? 0.95 : 0.45 + z * 0.5).toFixed(2) +
+        ';animation-duration:' + sway.toFixed(1) + 's;animation-delay:-' + (Math.random() * sway).toFixed(1) + 's"></b></i>';
+    }
+    // Schneedecke: eine zufällige Hügellinie, die mit scaleY wächst
+    let d = 'M0 40', x = 0;
+    while (x < 400) { const nx = x + 20 + Math.random() * 30; d += ' Q' + (x + nx) / 2 + ' ' + (4 + Math.random() * 14).toFixed(0) + ' ' + nx.toFixed(0) + ' ' + (10 + Math.random() * 10).toFixed(0); x = nx; }
+    d += ' V40Z';
+    html += '<div id="pile" style="background-image:url(&quot;data:image/svg+xml,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40" preserveAspectRatio="none"><path fill="#eef4ff" d="' + d + '"/></svg>') + '&quot;)"></div>';
+    box.innerHTML = html;
+    const stars = box.querySelectorAll('.star');
+    for (let i = 0; i < stars.length; i++) stars[i].style.backgroundImage = FLAKE_SVG;
+  }
+
+  // Die Decke wächst in etwa 4 Minuten auf volle Höhe und taut ohne Schnee wieder.
+  function pileStep() {
+    pileLevel = Math.min(1, pileLevel + 0.05);
+    $('pile').style.transform = 'scaleY(' + pileLevel.toFixed(2) + ')';
+  }
+
+  function wantSnow() {
+    if (covered || screenOff) return false;
+    const m = settings.snow;
+    if (m === 'on') return true;
+    if (m === 'december') return new Date().getMonth() === 11;
+    if (m === 'weather') return snowWeather === 'snowy' || snowWeather === 'snowy-rainy';
+    return false;
+  }
+
+  function snowCheck() {
+    const want = wantSnow();
+    if (want === snowOn) return;
+    snowOn = want;
+    if (want && !snowBuilt) buildSnow();
+    document.body.classList.toggle('snow', want);
+    clearInterval(pileTimer);
+    if (want) {
+      pileStep();
+      pileTimer = setInterval(pileStep, 12000);
+    } else if (snowBuilt) {
+      pileLevel = 0;
+      $('pile').style.transform = 'scaleY(0)';
+    }
+  }
+
   // Bedienung: true, wenn sie nur geweckt hat (Taste dann nicht weiter auswerten).
   function activity() {
     const woke = idle;
@@ -1303,6 +1471,7 @@
     covered = isCovered;
     clearInterval(clockTimer);
     if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
+    snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten
     if (!covered) { startClock(); loadAll(); }
   });
@@ -1319,9 +1488,13 @@
   if (GH.onBeat) {
     // Alle 5 Sekunden: Wetter und Info-Karten; Home Assistant alle 15 Sekunden.
     GH.onBeat((view) => {
+      if (view && !!view.screenOff !== screenOff) { screenOff = !!view.screenOff; snowCheck(); }
       if (!view || view.covered || view.screenOff) return;
+      lastBeat = view;
       showWeather(view.weather);
       showInfo(view.info);
+      showFeed(view);
+      showBattery(view.remoteBattery);
       beats++;
       if (beats % 3 === 0) refreshHa();
     });

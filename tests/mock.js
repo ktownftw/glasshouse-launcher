@@ -40,8 +40,13 @@ window.__opened = [];
     onWheel: (f) => { listeners.wheel = f; },
     onBeat: (f) => {
       listeners.beat = f;
-      setTimeout(() => f({ covered: false, weather: { condition: 'partlycloudy', temp: 7.4, city: 'Musterstadt' },
-        info: [{ label: 'Außen', value: '7.4', unit: '°C' }, { label: 'Strom', value: '412', unit: 'W' }], board: null, news: [] }), 50);
+      // Tests können mit __fireBeat({ … }) einzelne Felder ersetzen.
+      window.__fireBeat = (extra) => f(Object.assign({ covered: false, weather: { condition: 'partlycloudy', temp: 7.4, city: 'Musterstadt' },
+        info: [{ label: 'Außen', value: '7.4', unit: '°C' }, { label: 'Strom', value: '412', unit: 'W' }],
+        board: { title: 'Heute', lines: [{ icon: 'trash-can', label: 'Restmüll', value: 'morgen' }, { icon: 'package', label: 'Paket', value: 'kommt heute' }] },
+        news: [{ source: 'Beispiel-News', title: 'Erster Schnee im Mittelgebirge erwartet' }, { source: 'Beispiel-News', title: 'Weihnachtsmarkt verlängert Öffnungszeiten' }],
+        remoteBattery: { level: 64, step: null, low: false } }, window.__beatExtra || {}, extra || {}));
+      setTimeout(() => window.__fireBeat(), 50);
     },
     weather: (cb) => cb(null, { condition: 'partlycloudy', temp: 7.4, city: 'Musterstadt' }),
     storage: {

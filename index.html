@@ -23,6 +23,7 @@
   <div class="card c-clock">
     <div id="clock">--:--</div>
     <div id="date"></div>
+    <div id="batt" class="hidden"></div>
   </div>
   <div class="card c-weather hidden" id="weather">
     <div class="k" id="wcity"></div>
@@ -31,9 +32,10 @@
     <div id="wicon"></div>
   </div>
   <div id="recent" class="card c-recent hidden"></div>
+  <div id="feed" class="card c-feed hidden"><div class="k" id="fsrc"></div><div id="ftext"></div><div id="fdots"></div></div>
 </section>
 
-<canvas id="pix" width="334" height="334"></canvas>
+<canvas id="pix" width="448" height="448"></canvas>
 
 <section id="hero">
   <div id="eyebrow"></div>
@@ -50,6 +52,7 @@
 <div id="numpad" class="hidden"></div>
 <div id="saver"><div id="sclock"></div><div id="sdate"></div></div>
 
+<div id="snow"></div>
 <div id="toast" class="hidden"></div>
 
 <script src="launcher.js"></script>

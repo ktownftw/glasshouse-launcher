@@ -13,6 +13,15 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
   sich Punkt für Punkt aufbaut: App-Logos ohne Hintergrund (breite Schriftzüge wie
   „NETFLIX“ in feinerem Raster), Symbole für Eingänge und Zuhause-Geräte, Sendernummern.
   Ersetzt die Karte „Zuletzt geöffnet“, abschaltbar.
+- **Board und Schlagzeilen:** Eine Karte wechselt alle 9 Sekunden zwischen den Einträgen des
+  Home-Assistant-Boards und den Schlagzeilen der Nachrichtenleiste. Erscheint nur, wenn beides
+  in Glasshouse Home eingerichtet ist; wird es eng, weicht der zweite Messwert.
+- **Akku der Fernbedienung** unter dem Datum, rot mit „bitte laden“, wenn er schwach ist.
+- **Hintergrundbilder:** Eigenes Bild aus dem Dashboard oder eines von sechs mitgelieferten
+  (Nordlicht, Ozean, Sonnenuntergang, Galaxie, Winterwald, Graphit).
+- **Schneemodus:** Flocken und Schneekristalle fallen über den Bildschirm, unten wächst eine
+  Schneedecke. Aus, im Dezember (Standard), wenn es draußen schneit (laut Wetter) oder immer.
+  Läuft als CSS-Animation auf dem Grafikchip und pausiert, solange eine App läuft.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps als große Icons (Apps ohne Icon als farbige Kachel mit Initialen);
@@ -41,7 +50,7 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 Akzentfarbe, Hintergrundbild, 24-Stunden-Uhr, Wetter, Farbschein, zuletzt geöffnete App,
 Sender-Reihe (Tuner/IPTV/aus), Eingänge, Home Assistant und Position seiner Reihe,
 Ordner „Weitere Apps“ (Standard: hinter den Apps), Icon-Größe, Einbrennschutz (aus/3/10 Min.),
-Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit, Pixel-Logo.
+Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit, Pixel-Logo, Hintergrundbild, Schneemodus, Board, Schlagzeilen, Akku.
 
 TV-Favoriten und die eigene App-Reihenfolge werden am Fernseher festgelegt und im Launcher gespeichert.
 

@@ -299,6 +299,152 @@
         "de": "Zeigt das gewählte Element oben rechts als Pixelbild. Ersetzt die Karte „Zuletzt geöffnet“."
       },
       "default": true
+    },
+    {
+      "key": "background",
+      "type": "select",
+      "label": {
+        "en": "Background",
+        "de": "Hintergrundbild"
+      },
+      "help": {
+        "en": "“Own picture” uses the wallpaper set under Colours on the dashboard.",
+        "de": "„Eigenes Bild“ nimmt das Hintergrundbild, das im Dashboard unter Farben eingestellt ist."
+      },
+      "options": [
+        {
+          "value": "own",
+          "label": {
+            "en": "Own picture",
+            "de": "Eigenes Bild"
+          }
+        },
+        {
+          "value": "nordlicht",
+          "label": {
+            "en": "Northern lights",
+            "de": "Nordlicht"
+          }
+        },
+        {
+          "value": "ozean",
+          "label": {
+            "en": "Ocean",
+            "de": "Ozean"
+          }
+        },
+        {
+          "value": "sonnenuntergang",
+          "label": {
+            "en": "Sunset",
+            "de": "Sonnenuntergang"
+          }
+        },
+        {
+          "value": "galaxie",
+          "label": {
+            "en": "Galaxy",
+            "de": "Galaxie"
+          }
+        },
+        {
+          "value": "winterwald",
+          "label": {
+            "en": "Winter forest",
+            "de": "Winterwald"
+          }
+        },
+        {
+          "value": "graphit",
+          "label": {
+            "en": "Graphite",
+            "de": "Graphit"
+          }
+        }
+      ],
+      "default": "own"
+    },
+    {
+      "key": "snow",
+      "type": "select",
+      "label": {
+        "en": "Snow",
+        "de": "Schneemodus"
+      },
+      "help": {
+        "en": "Lets it snow on the home screen; snow settles along the bottom.",
+        "de": "Lässt es auf dem Startbildschirm schneien; unten bleibt Schnee liegen."
+      },
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus"
+          }
+        },
+        {
+          "value": "december",
+          "label": {
+            "en": "In December",
+            "de": "Im Dezember"
+          }
+        },
+        {
+          "value": "weather",
+          "label": {
+            "en": "When it snows outside",
+            "de": "Wenn es draußen schneit"
+          }
+        },
+        {
+          "value": "on",
+          "label": {
+            "en": "Always",
+            "de": "Immer"
+          }
+        }
+      ],
+      "default": "december"
+    },
+    {
+      "key": "showBoard",
+      "type": "toggle",
+      "label": {
+        "en": "Home Assistant board",
+        "de": "Board aus Home Assistant"
+      },
+      "help": {
+        "en": "Shown when the board is set up in Glasshouse Home.",
+        "de": "Erscheint, wenn das Board in Glasshouse Home eingerichtet ist."
+      },
+      "default": true
+    },
+    {
+      "key": "showNews",
+      "type": "toggle",
+      "label": {
+        "en": "Headlines",
+        "de": "Schlagzeilen"
+      },
+      "help": {
+        "en": "Shown when the news strip is set up in Glasshouse Home.",
+        "de": "Erscheinen, wenn die Nachrichtenleiste in Glasshouse Home eingerichtet ist."
+      },
+      "default": true
+    },
+    {
+      "key": "showBattery",
+      "type": "toggle",
+      "label": {
+        "en": "Remote battery",
+        "de": "Akku der Fernbedienung"
+      },
+      "help": {
+        "en": "Shown under the date when Glasshouse Home shows the remote's battery.",
+        "de": "Erscheint unter dem Datum, wenn Glasshouse Home den Akku der Fernbedienung anzeigt."
+      },
+      "default": true
     }
   ]
 }

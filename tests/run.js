@@ -176,7 +176,13 @@ async function saverNight(b) {
 
 async function perf(b) {
   console.log('Leistung (6x gedrosselte CPU)');
+  await perfRun(b, 'ohne Schnee', { snow: 'off' });
+  await perfRun(b, 'mit Schnee', { snow: 'on' });
+}
+
+async function perfRun(b, label, store) {
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  await p.addInitScript((s) => { window.__initStore = s; }, store);
   await p.addInitScript({ path: MOCK });
   const cdp = await p.context().newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -190,7 +196,7 @@ async function perf(b) {
     await p.waitForTimeout(150);
   }
   lat.sort((x, y) => x - y);
-  console.log('    Taste bis Bild: Median ' + lat[lat.length >> 1].toFixed(0) + ' ms, langsamste ' + lat[lat.length - 1].toFixed(0) + ' ms');
+  console.log('    ' + label + ': Taste bis Bild Median ' + lat[lat.length >> 1].toFixed(0) + ' ms, langsamste ' + lat[lat.length - 1].toFixed(0) + ' ms');
   await p.close();
 }
 
@@ -223,10 +229,43 @@ async function pixel(b) {
   await q.close();
 }
 
+async function cards(b) {
+  console.log('Board, Nachrichten, Akku, Hintergrund, Schnee');
+  const p = await launch(b);
+  const txt = (id) => p.ev((i) => document.getElementById(i).textContent, id);
+  check('Board-Karte zeigt den ersten Eintrag', (await txt('fsrc')) === 'Heute' && (await txt('ftext')).indexOf('Restmüll') === 0, await txt('ftext'));
+  check('Karte passt neben das Pixel-Logo', await p.ev(() => {
+    const f = document.getElementById('feed').getBoundingClientRect(), x = document.getElementById('pix').getBoundingClientRect();
+    return !document.getElementById('feed').classList.contains('tight') && f.right <= x.left;
+  }));
+  await p.clock.runFor(9000 * 2 + 100); await p.waitForTimeout(100);
+  check('wechselt zu den Schlagzeilen', (await txt('fsrc')) === 'Beispiel-News', await txt('fsrc'));
+  check('Akku der Fernbedienung', (await txt('batt')) === 'Fernbedienung 64 %', await txt('batt'));
+  await p.ev(() => __fireBeat({ remoteBattery: { level: 9, step: null, low: true } }));
+  check('schwacher Akku wird rot', await p.ev(() => document.getElementById('batt').className === 'low'));
+  await p.ev(() => __fireBeat({ board: null, news: [] }));
+  check('ohne Board und Nachrichten keine Karte', await p.ev(() => document.getElementById('feed').classList.contains('hidden')));
+  check('Schnee im Dezember', await p.ev(() => document.body.classList.contains('snow')));
+  await p.clock.runFor(2000); await p.waitForTimeout(200);
+  check('Flocken fallen', await p.ev(() => document.querySelectorAll('#snow i').length === 48 && getComputedStyle(document.querySelector('#snow i')).animationName === 'snow-fall'));
+  check('Schneedecke wächst', await p.ev(() => parseFloat(document.getElementById('pile').style.transform.replace('scaleY(', '')) > 0));
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+  const q = await launch(b, { store: { background: 'winterwald', snow: 'weather' } });
+  check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
+  check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
+  await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));
+  check('„wenn es schneit“: bei Schnee schneit es', await q.ev(() => document.body.classList.contains('snow')));
+  await q.close();
+  const r = await launch(b, { store: { snow: 'off' } });
+  check('Schnee abschaltbar', await r.ev(() => !document.body.classList.contains('snow')));
+  await r.close();
+}
+
 (async () => {
   const b = await chromium.launch();
   try {
-    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel]) await t(b);
+    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, cards]) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
   } finally {
     await b.close();
