@@ -1,13 +1,14 @@
 /*
- * Unser Launcher – Logik.
+ * Unser Launcher – Logik („Spotlight mit Bento-Karten“).
  *
- * Läuft im Browser des Fernsehers ab webOS 5 (Chromium 68). Erlaubt sind daher
- * let/const, Pfeilfunktionen und Template-Literale, aber kein ?. / ??,
- * kein Array.flat und kein Object.fromEntries.
+ * Läuft im Browser des Fernsehers ab webOS 5 (Chromium 68): let/const,
+ * Pfeilfunktionen und Template-Literale ja; kein ?. / ??, kein Array.flat,
+ * kein Object.fromEntries.
  *
- * Aufbau: mehrere Reihen (Apps, Zuhause, Weitere Apps, Eingänge, Sender),
- * jede eine Spur aus Zellen. Die Fernbedienung bewegt den Fokus; Spur und
- * Reihen werden per transform verschoben, damit nichts neu umbricht.
+ * Aufbau:
+ *   Bento-Karten  Uhr · Wetter · bis zu zwei Home-Info-Werte (mit Verlauf) · zuletzt geöffnet
+ *   Bühne         Name und Details des Elements im Fokus; der Farbschein folgt seinem Icon
+ *   Reihen        Apps und Weitere Apps als große Icons; Zuhause, Eingänge, Sender als Pillen
  */
 (function () {
   'use strict';
@@ -15,11 +16,13 @@
   const GH = window.Glasshouse;
   const $ = (id) => document.getElementById(id);
 
-  // ---------------------------------------------------------------- Einstellungen
+  // ================================================================ Einstellungen
 
   const DEFAULTS = {
     clock24: true,
     showWeather: true,
+    glow: true,
+    showRecent: true,
     channels: 'iptv',
     showInputs: true,
     showHa: true,
@@ -27,7 +30,7 @@
     moreApps: 'row',
     tileSize: 'm'
   };
-  let settings = Object.assign({}, DEFAULTS);
+  const settings = Object.assign({}, DEFAULTS);
 
   function loadSettings(cb) {
     if (!GH || !GH.storage) return cb();
@@ -36,6 +39,7 @@
         Object.keys(DEFAULTS).forEach((k) => {
           if (all[k] !== undefined && all[k] !== null) settings[k] = all[k];
         });
+        if (all.recent && all.recent.id) recent = all.recent;
       }
       applySettings();
       cb();
@@ -45,26 +49,32 @@
   function applySettings() {
     document.body.className = 'size-' + (settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm');
     if (!settings.showWeather) $('weather').classList.add('hidden');
+    if (!settings.glow) setGlow(null);
     clock();
+    showRecent();
   }
 
   // Akzentfarbe: Glasshouse setzt ein <meta name="glasshouse-accent">.
-  (function accent() {
+  const ACCENT = (function () {
     const meta = document.querySelector('meta[name="glasshouse-accent"]');
-    const value = meta && /^#[0-9a-fA-F]{6}$/.test(meta.content) ? meta.content : '#4fc3ff';
-    document.documentElement.style.setProperty('--accent', value);
+    const hex = meta && /^#[0-9a-fA-F]{6}$/.test(meta.content) ? meta.content : '#4fc3ff';
+    const n = parseInt(hex.slice(1), 16);
+    const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const root = document.documentElement.style;
+    root.setProperty('--accent', hex);
+    root.setProperty('--accent-rgb', rgb.join(','));
+    root.setProperty('--glow-rgb', rgb.join(','));
+    return rgb;
   })();
 
-  // ---------------------------------------------------------------- Icons
-  // Ein Satz Linien-Icons auf einem 24er-Raster, alle mit gleicher Strichstärke
-  // und runden Enden (siehe .ico in style.css).
+  // ================================================================ Icons
 
   const ICONS = {
     apps: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/>' +
           '<rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-    tv: '<rect x="2.5" y="5" width="19" height="12.5" rx="3"/><path d="M8.5 21h7M12 17.5V21"/>',
     hdmi: '<path d="M3.5 9.5A1.5 1.5 0 0 1 5 8h14a1.5 1.5 0 0 1 1.5 1.5V12L18 15.5H6L3.5 12z"/><path d="M7.5 11.2h9"/>',
     tuner: '<rect x="3" y="9" width="18" height="11.5" rx="3"/><path d="M8 3.5l4 5 4-5"/><path d="M7 15h5"/><circle cx="16.5" cy="15" r="1.2"/>',
+    cast: '<path d="M3 16.5a4.5 4.5 0 0 1 4.5 4.5M3 12.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M3 8.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 20.5h.01"/>',
     web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z"/>',
     home: '<path d="M4 10.8L12 4l8 6.8V19a2 2 0 0 1-2 2h-3.5v-6h-5v6H6a2 2 0 0 1-2-2z"/>',
     light: '<path d="M9.5 17.5h5M10.3 20.5h3.4"/><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.5 1.1-2.1A6 6 0 0 0 12 3.5z"/>',
@@ -81,23 +91,22 @@
     script: '<circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.6v6.8l5.4-3.4z"/>',
     button: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
     camera: '<rect x="2.5" y="6.5" width="13.5" height="11" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3"/>',
-    cast: '<path d="M3 16.5a4.5 4.5 0 0 1 4.5 4.5M3 12.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M3 8.5V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 20.5h.01"/>',
     door: '<path d="M6 21V5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5v16"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r=".9"/>'
   };
-
-  function icon(name) {
-    return '<svg class="ico" viewBox="0 0 24 24">' + (ICONS[name] || ICONS.apps) + '</svg>';
-  }
+  const icon = (name) => '<svg class="ico" viewBox="0 0 24 24">' + (ICONS[name] || ICONS.apps) + '</svg>';
 
   const HA_ICON = {
-    light: 'light', switch: 'plug', input_boolean: 'power', fan: 'fan',
-    climate: 'climate', water_heater: 'climate', cover: 'cover',
-    media_player: 'media', sensor: 'sensor', binary_sensor: 'door',
-    scene: 'scene', script: 'script', button: 'button', input_button: 'button',
-    lock: 'lock', camera: 'camera'
+    light: 'light', switch: 'plug', input_boolean: 'power', fan: 'fan', climate: 'climate', water_heater: 'climate',
+    cover: 'cover', media_player: 'media', sensor: 'sensor', binary_sensor: 'door', scene: 'scene', script: 'script',
+    button: 'button', input_button: 'button', lock: 'lock', camera: 'camera'
+  };
+  const HA_KIND = {
+    light: 'Licht', switch: 'Schalter', input_boolean: 'Schalter', fan: 'Ventilator', climate: 'Heizung',
+    water_heater: 'Warmwasser', cover: 'Rollladen', media_player: 'Medien', sensor: 'Messwert', binary_sensor: 'Sensor',
+    scene: 'Szene', script: 'Skript', button: 'Taste', input_button: 'Taste', lock: 'Schloss', camera: 'Kamera'
   };
 
-  // Wetter, im selben Linienstil; nur Sonne und Blitz farbig.
+  // Wetter im selben Linienstil; Sonne, Regen und Blitz farbig.
   const W_CLOUD = '<path d="M7.2 18.5h9.6a3.9 3.9 0 0 0 .5-7.8 5.4 5.4 0 0 0-10.4 1.3 3.3 3.3 0 0 0 .3 6.5z"/>';
   const W_CLOUD_UP = '<g transform="translate(0 -3)">' + W_CLOUD + '</g>';
   const W_SUN = '<g stroke="#ffd36b"><circle cx="12" cy="12" r="4"/>' +
@@ -116,48 +125,12 @@
     'hail': [W_CLOUD_UP + '<path d="M9 19.5h.01M13 20.5h.01M17 19.5h.01" stroke-width="3"/>', 'Hagel']
   };
 
-  // ---------------------------------------------------------------- Uhr & Wetter
+  // ================================================================ Hilfen
 
-  const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
-    'August', 'September', 'Oktober', 'November', 'Dezember'];
-  const pad = (n) => ('0' + n).slice(-2);
-
-  function clock() {
-    const d = new Date();
-    const h = d.getHours();
-    $('clock').textContent = settings.clock24
-      ? h + ':' + pad(d.getMinutes())
-      : ((h % 12) || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' AM' : ' PM');
-    $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   }
-
-  function showWeather(w) {
-    const box = $('weather');
-    if (!settings.showWeather || !w || typeof w.temp !== 'number') { box.classList.add('hidden'); return; }
-    const entry = WEATHER[w.condition] || [W_CLOUD, ''];
-    $('wicon').innerHTML = '<svg class="ico" viewBox="0 0 24 24">' + entry[0] + '</svg>';
-    $('wtemp').textContent = Math.round(w.temp) + '°';
-    $('wtext').textContent = [entry[1], w.city].filter(Boolean).join(' · ');
-    box.classList.remove('hidden');
-  }
-
-  // Die Home-Info-Zeilen aus dem Dashboard als kleine Chips.
-  function showInfo(lines) {
-    const box = $('info');
-    box.innerHTML = '';
-    (lines || []).slice(0, 4).forEach((l) => {
-      const chip = document.createElement('div');
-      chip.className = 'chip';
-      chip.appendChild(document.createTextNode(l.label || ''));
-      const b = document.createElement('b');
-      b.textContent = (l.before || '') + (l.value === undefined ? '' : l.value) + (l.unit ? ' ' + l.unit : '');
-      chip.appendChild(b);
-      box.appendChild(chip);
-    });
-  }
-
-  // ---------------------------------------------------------------- Meldungen
 
   let toastTimer = null;
   function toast(text) {
@@ -167,14 +140,216 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
   }
+  function done(err) { if (err) toast(err.message || String(err)); }
 
-  function done(err) {
-    if (err) toast(err.message || String(err));
+  // Glasshouse liefert Zustände in der Sprache seines Dashboards; Englisches eindeutschen.
+  const DE_STATE = {
+    'on': 'An', 'off': 'Aus', 'open': 'Offen', 'opening': 'Öffnet', 'closed': 'Geschlossen', 'closing': 'Schließt',
+    'locked': 'Verriegelt', 'unlocked': 'Entriegelt', 'activate': 'Aktivieren', 'run': 'Ausführen',
+    'press': 'Drücken', 'unavailable': 'Nicht verfügbar', 'unknown': 'Unbekannt', 'heating': 'Heizt',
+    'cooling': 'Kühlt', 'idle': 'Bereit', 'playing': 'Spielt', 'paused': 'Pausiert', 'drying': 'Trocknet',
+    'watch live': 'Live ansehen', 'view': 'Ansehen', 'home': 'Zuhause', 'away': 'Abwesend'
+  };
+  const deState = (text) => String(text).split(' · ').map((p) => DE_STATE[p.trim().toLowerCase()] || p).join(' · ');
+
+  function ago(t) {
+    const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (min < 1) return 'gerade eben';
+    if (min < 60) return 'vor ' + min + ' Min.';
+    const h = Math.round(min / 60);
+    if (h < 24) return 'vor ' + h + ' Std.';
+    const d = Math.round(h / 24);
+    return d === 1 ? 'gestern' : 'vor ' + d + ' Tagen';
   }
 
-  // ---------------------------------------------------------------- Daten
+  // ================================================================ Farbschein
 
-  const data = { apps: [], inputs: [], channels: [], channelKind: 'iptv', ha: [] };
+  // Kräftigste Farbe eines Icons, aufgehellt für den Schein. null, wo es keine
+  // gibt (graue Icons) oder das Bild nicht gelesen werden darf.
+  const colourCache = {};
+  function iconColour(url, cb) {
+    if (!url) return cb(null);
+    if (colourCache[url] !== undefined) return cb(colourCache[url]);
+    const img = new Image();
+    img.onload = () => {
+      let out = null;
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 24;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0, 24, 24);
+        const px = g.getImageData(0, 0, 24, 24).data;
+        let r = 0, gr = 0, b = 0, w = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 160) continue;
+          const mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]);
+          const sat = mx ? (mx - mn) / mx : 0;
+          if (sat < 0.3 || mx < 50) continue;
+          r += px[i] * sat; gr += px[i + 1] * sat; b += px[i + 2] * sat; w += sat;
+        }
+        if (w > 6) out = vivid([r / w, gr / w, b / w]);
+      } catch (e) { out = null; }
+      colourCache[url] = out;
+      cb(out);
+    };
+    img.onerror = () => { colourCache[url] = null; cb(null); };
+    img.src = url;
+  }
+
+  // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
+  function vivid(rgb) {
+    const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    let h = 0;
+    const d = mx - mn;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+    }
+    h = (h * 60 + 360) % 360;
+    const s = 0.78, l = 0.5;
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const seg = Math.floor(h / 60);
+    const t = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][seg] || [c, x, 0];
+    return [Math.round((t[0] + m) * 255), Math.round((t[1] + m) * 255), Math.round((t[2] + m) * 255)];
+  }
+
+  // Zwei Ebenen, die überblenden: Verläufe lassen sich nicht animieren, Deckkraft schon.
+  let glowOn = 'A', glowKey = '';
+  function setGlow(rgb) {
+    const use = settings.glow && rgb ? rgb : ACCENT;
+    const key = use.join(',');
+    document.documentElement.style.setProperty('--glow-rgb', key);
+    if (!settings.glow) {
+      $('glowA').classList.remove('show');
+      $('glowB').classList.remove('show');
+      glowKey = '';
+      return;
+    }
+    if (key === glowKey) return;
+    glowKey = key;
+    const next = glowOn === 'A' ? 'B' : 'A';
+    $('glow' + next).style.setProperty('--g', key);
+    $('glow' + next).classList.add('show');
+    $('glow' + glowOn).classList.remove('show');
+    glowOn = next;
+  }
+
+  // ================================================================ Bento-Karten
+
+  const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const pad = (n) => ('0' + n).slice(-2);
+
+  function clock() {
+    const d = new Date();
+    const h = d.getHours();
+    $('clock').textContent = settings.clock24
+      ? h + ':' + pad(d.getMinutes())
+      : ((h % 12) || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' AM' : ' PM');
+    $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
+    const when = document.querySelector('#recent .when');
+    if (when && recent) when.textContent = ago(recent.t);
+  }
+
+  function showWeather(w) {
+    const box = $('weather');
+    if (!settings.showWeather || !w || typeof w.temp !== 'number') { box.classList.add('hidden'); return; }
+    const entry = WEATHER[w.condition] || [W_CLOUD, ''];
+    $('wicon').innerHTML = '<svg class="ico" viewBox="0 0 24 24">' + entry[0] + '</svg>';
+    $('wtemp').textContent = Math.round(w.temp) + '°';
+    $('wcity').textContent = w.city || 'Wetter';
+    $('wtext').textContent = entry[1];
+    box.classList.remove('hidden');
+  }
+
+  // Home-Info-Werte als Karten; Zahlen bekommen eine Verlaufskurve, die der
+  // Launcher selbst mitschreibt (ein Punkt pro Minute, die letzte Stunde).
+  const history = {};
+  let infoSig = '';
+  function showInfo(lines) {
+    const list = (lines || []).slice(0, 2);
+    const now = Date.now();
+    list.forEach((l) => {
+      const v = parseFloat(String(l.value).replace(',', '.'));
+      if (isNaN(v)) return;
+      const h = history[l.label] || (history[l.label] = []);
+      if (!h.length || now - h[h.length - 1].t >= 60000) h.push({ t: now, v: v });
+      else h[h.length - 1].v = v;
+      if (h.length > 60) h.shift();
+    });
+    const sig = JSON.stringify(list) + Object.keys(history).map((k) => history[k].length).join();
+    if (sig === infoSig) return;
+    infoSig = sig;
+    const old = document.querySelectorAll('#bento .c-info');
+    for (let i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    list.forEach((l) => {
+      const card = document.createElement('div');
+      card.className = 'card c-info';
+      const unit = l.unit ? '<small>' + esc(l.unit) + '</small>' : '';
+      card.innerHTML = '<div class="k">' + esc(l.label) + '</div><div class="big">' +
+        esc((l.before || '') + (l.value === undefined ? '' : l.value)) + unit + '</div>' + spark(history[l.label]);
+      $('bento').insertBefore(card, $('recent'));
+    });
+  }
+
+  function spark(h) {
+    if (!h || h.length < 3) return '';
+    let lo = Infinity, hi = -Infinity;
+    h.forEach((p) => { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); });
+    const span = hi - lo || 1;
+    const pts = h.map((p, i) => (i * 200 / (h.length - 1)).toFixed(1) + ',' + (46 - (p.v - lo) / span * 42).toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 200 50" preserveAspectRatio="none"><polyline points="' + pts + '"/></svg>';
+  }
+
+  // Zuletzt über den Launcher geöffnete App (Glasshouse liefert das nicht selbst).
+  let recent = null;
+  function remember(app) {
+    recent = { id: app.id, title: app.title, icon: app.icon || null, t: Date.now() };
+    if (GH.storage) GH.storage.set('recent', recent, () => {});
+    showRecent();
+  }
+
+  function showRecent() {
+    const card = $('recent');
+    if (!settings.showRecent || !recent) { card.classList.add('hidden'); return; }
+    const pic = recent.icon ? '<img src="' + esc(recent.icon) + '">' : icon('apps');
+    card.innerHTML = '<div class="ri">' + pic + '</div><div class="rt"><div class="k">Zuletzt geöffnet</div>' +
+      '<div class="rn">' + esc(recent.title) + '</div><div class="k when">' + ago(recent.t) + '</div></div>';
+    card.classList.remove('hidden');
+    iconColour(recent.icon, (c) => { if (c) card.style.setProperty('--r', c.join(',')); });
+  }
+
+  // ================================================================ Bühne
+
+  let heroKey = '';
+  function showHero(item) {
+    if (!item) return;
+    const h = item.hero;
+    if (item.key !== heroKey) {
+      heroKey = item.key;
+      const box = $('hero');
+      box.classList.remove('swap');
+      void box.offsetWidth; // Animation neu starten
+      box.classList.add('swap');
+    }
+    $('eyebrow').textContent = h.eyebrow || '';
+    $('title').textContent = h.title || '';
+    $('title').classList.toggle('long', String(h.title || '').length > 16);
+    $('sub').textContent = h.sub || '';
+    $('hint').textContent = h.hint || '◀ ▶ wählen · OK öffnen';
+    if (h.iconUrl) {
+      setGlow(h.colour || null);
+      iconColour(h.iconUrl, (c) => { if (heroKey === item.key) setGlow(c || h.colour || null); });
+    } else {
+      setGlow(h.colour || null);
+    }
+  }
+
+  // ================================================================ Daten
+
+  const data = { apps: [], inputs: [], channels: [], channelKind: 'iptv', ha: [], haStatus: 'ok', haError: '' };
 
   function loadCatalogue(cb) {
     GH.catalogue((err, cat) => {
@@ -192,18 +367,11 @@
       data.channelKind = 'iptv';
       GH.iptv.favourites((err, favs) => {
         if (!err && favs && favs.length) { data.channels = favs; return cb(); }
-        // Keine Favoriten: die ersten Sender der ganzen Liste.
-        GH.iptv.channels((err2, all) => {
-          data.channels = !err2 && all ? all.slice(0, 40) : [];
-          cb();
-        });
+        GH.iptv.channels((err2, all) => { data.channels = !err2 && all ? all.slice(0, 40) : []; cb(); });
       });
     } else if (settings.channels === 'tuner' && GH.channels) {
       data.channelKind = 'channel';
-      GH.channels((err, list) => {
-        data.channels = !err && list ? list.slice(0, 60) : [];
-        cb();
-      });
+      GH.channels((err, list) => { data.channels = !err && list ? list.slice(0, 60) : []; cb(); });
     } else {
       cb();
     }
@@ -226,164 +394,149 @@
     loadCatalogue(() => loadChannels(() => loadHa(build)));
   }
 
-  // ---------------------------------------------------------------- Zellen
+  // ================================================================ Elemente
 
-  function opener(kind, id) {
-    return () => GH.open(kind, id, done);
-  }
+  const opener = (kind, id) => () => GH.open(kind, id, done);
 
-  // Eine Kachel mit Beschriftung darunter.
-  function cell(key, caption, fill, open, extraClass) {
+  // Großes App-Icon. Die Bühne zeigt den Namen, deshalb kein Text unter dem Icon.
+  function appItem(a, rowName) {
     const el = document.createElement('div');
-    el.className = 'cell' + (extraClass ? ' ' + extraClass : '');
-    const tile = document.createElement('div');
-    tile.className = 'tile';
-    fill(tile);
-    el.appendChild(tile);
-    const cap = document.createElement('div');
-    cap.className = 'cap';
-    cap.textContent = caption || '';
-    el.appendChild(cap);
-    return { key: key, el: el, open: open };
-  }
-
-  function img(tile, src, fallback) {
-    const i = document.createElement('img');
-    i.src = src;
-    i.onerror = () => { tile.innerHTML = fallback; };
-    tile.appendChild(i);
-  }
-
-  function badge(tile, text) {
-    if (!text) return;
-    const b = document.createElement('div');
-    b.className = 'badge';
-    b.textContent = text;
-    tile.appendChild(b);
-  }
-
-  function appCell(a) {
+    el.className = 'ic';
     const isPage = String(a.id).indexOf('page:') === 0;
-    return cell('app:' + a.id, a.title, (tile) => {
-      if (a.icon) img(tile, a.icon, icon(isPage ? 'web' : 'apps'));
-      else tile.innerHTML = icon(isPage ? 'web' : 'apps');
-    }, opener('app', a.id));
+    const fallback = '<div class="fb">' + icon(isPage ? 'web' : 'apps') + '</div>';
+    if (a.icon) {
+      const img = document.createElement('img');
+      img.src = a.icon;
+      img.onerror = () => { el.innerHTML = fallback; };
+      el.appendChild(img);
+    } else {
+      el.innerHTML = fallback;
+    }
+    const isRecent = recent && recent.id === a.id;
+    return {
+      key: 'app:' + a.id,
+      el: el,
+      hero: {
+        eyebrow: isRecent ? 'Zuletzt geöffnet · ' + ago(recent.t) : rowName,
+        title: a.title,
+        sub: isPage ? 'Webseite · öffnet im gewählten Browser' : 'OK startet die App',
+        iconUrl: a.icon
+      },
+      open: () => { remember(a); GH.open('app', a.id, done); }
+    };
+  }
+
+  function lgHomeItem() {
+    const el = document.createElement('div');
+    el.className = 'ic';
+    el.innerHTML = '<div class="fb">' + icon('home') + '</div>';
+    return {
+      key: 'lghome', el: el,
+      hero: { eyebrow: 'System', title: 'LG Home', sub: 'Öffnet den Startbildschirm von LG · auch mit der roten Taste', colour: [190, 30, 75] },
+      open: () => GH.lgHome(done)
+    };
+  }
+
+  function pill(cls, dotHtml, name, state) {
+    const el = document.createElement('div');
+    el.className = 'pl' + (cls ? ' ' + cls : '');
+    el.innerHTML = '<div class="dot">' + dotHtml + '</div>' + esc(name) + (state ? '<small>' + esc(state) + '</small>' : '');
+    return el;
   }
 
   const INPUT_ICON = { airplay: 'cast', allinputs: 'apps' };
-
-  function inputCell(i) {
-    return cell('input:' + i.id, i.title, (tile) => {
-      // Port 0 heißt: kein HDMI-Anschluss (AirPlay, „Alle Eingänge“ usw.).
-      const hdmi = typeof i.port === 'number' && i.port > 0;
-      tile.innerHTML = icon(i.tuner ? 'tuner' : hdmi ? 'hdmi' : (INPUT_ICON[i.id] || 'apps'));
-      if (hdmi) badge(tile, 'HDMI ' + i.port);
-    }, opener('input', i.id), i.unused ? 'dim' : '');
+  function inputItem(i) {
+    // Port 0 heißt: kein HDMI-Anschluss (AirPlay, „Alle Eingänge“ usw.).
+    const hdmi = typeof i.port === 'number' && i.port > 0;
+    const ic = i.tuner ? 'tuner' : hdmi ? 'hdmi' : (INPUT_ICON[i.id] || 'apps');
+    return {
+      key: 'input:' + i.id,
+      el: pill(i.unused ? 'dim' : '', icon(ic), i.title, hdmi ? 'HDMI ' + i.port : ''),
+      hero: {
+        eyebrow: 'Eingang' + (hdmi ? ' · HDMI ' + i.port : i.tuner ? ' · TV-Empfang' : ''),
+        title: i.title,
+        sub: i.unused ? 'Hier ist gerade nichts angeschlossen' : 'OK schaltet auf diesen Eingang'
+      },
+      open: opener('input', i.id)
+    };
   }
 
-  function channelCell(c, kind) {
-    const num = '<span class="num">' + esc(c.number) + '</span>';
-    return cell(kind + ':' + c.id, c.title, (tile) => {
-      if (c.logo) img(tile, c.logo, num);
-      else tile.innerHTML = num;
-      badge(tile, [c.locked ? 'PIN' : '', c.logo ? c.number : '', c.radio ? 'Radio' : ''].filter(Boolean).join(' · '));
-    }, opener(kind, c.id), c.playable === false ? 'dim' : '');
+  function channelItem(c, kind) {
+    const dot = c.logo ? '<img src="' + esc(c.logo) + '">' : esc(c.number);
+    return {
+      key: kind + ':' + c.id,
+      el: pill(c.playable === false ? 'dim' : '', dot, c.title, c.logo ? c.number : ''),
+      hero: {
+        eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (c.group ? ' · ' + c.group : ''),
+        title: c.title,
+        sub: c.locked ? 'Mit PIN geschützt' : c.playable === false ? 'Gerade nicht abspielbar' : (c.radio ? 'Radio · OK spielt ab' : 'OK schaltet ein'),
+        iconUrl: c.logo || null
+      },
+      open: opener(kind, c.id)
+    };
   }
 
-  function lgHomeCell() {
-    return cell('lghome', 'LG Home', (tile) => { tile.innerHTML = icon('home'); }, () => GH.lgHome(done));
-  }
-
-  // Home Assistant: runder Schalter, Name und Zustand darunter.
-  const RING_R = 46, RING_C = 2 * Math.PI * RING_R;
-
-  function haCell(e) {
-    const el = document.createElement('div');
-    el.className = 'ctl' + (e.active ? ' on' : '') + (e.error ? ' err' : '');
-    const knob = document.createElement('div');
-    knob.className = 'knob';
-    if (e.active && e.domain === 'light' && e.rgb && e.rgb.length === 3 && e.colorMode !== 'color_temp') {
-      knob.style.setProperty('--knob', 'rgb(' + e.rgb.join(',') + ')');
-    }
-    let html = '<div class="ico-wrap">' + icon(HA_ICON[e.domain] || 'home') + '</div>';
-    // Helligkeit/Position als Ring um den Knopf.
-    if (typeof e.pct === 'number' && e.domain !== 'climate') {
-      const pct = Math.max(0, Math.min(100, e.pct));
-      html += '<svg class="ring" viewBox="0 0 100 100"><circle class="track-c" cx="50" cy="50" r="' + RING_R + '"/>' +
-        '<circle class="val" cx="50" cy="50" r="' + RING_R + '" transform="rotate(-90 50 50)" ' +
-        'stroke-dasharray="' + (RING_C * pct / 100).toFixed(1) + ' ' + RING_C.toFixed(1) + '"/></svg>';
-    }
-    knob.innerHTML = html;
-    el.appendChild(knob);
-    const name = document.createElement('div');
-    name.className = 'name';
-    name.textContent = e.name || e.id;
-    el.appendChild(name);
-    const state = document.createElement('div');
-    state.className = 'state';
-    state.textContent = e.error ? 'Nicht erreichbar' : deState(e.valueText || e.state || '');
-    el.appendChild(state);
+  function haItem(e) {
+    const state = e.error ? 'Nicht erreichbar' : deState(e.valueText || e.state || '');
+    const isLight = e.domain === 'light' && e.rgb && e.rgb.length === 3 && e.colorMode !== 'color_temp';
+    const el = pill((e.active ? 'on' : '') + (e.error ? ' err' : ''), icon(HA_ICON[e.domain] || 'home'), e.name || e.id, state);
+    if (e.active && isLight) el.style.setProperty('--dot', 'rgb(' + e.rgb.join(',') + ')');
+    const verb = e.readOnly ? 'Nur Anzeige'
+      : e.domain === 'scene' || e.domain === 'script' ? 'OK aktiviert'
+      : e.domain === 'camera' ? 'OK zeigt das Bild'
+      : 'OK schaltet';
     return {
       key: 'ha:' + e.id,
       el: el,
-      entity: e,
-      open: () => {
-        if (e.readOnly) return toast(e.name + ': nur Anzeige');
-        GH.ha.act(e.id, 'toggle', undefined, (err) => {
-          done(err);
-          setTimeout(refreshHa, 500);
-        });
+      hero: {
+        eyebrow: 'Zuhause · ' + (HA_KIND[e.domain] || 'Gerät'),
+        title: e.name || e.id,
+        sub: [state, verb, e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''].filter(Boolean).join(' · '),
+        colour: e.active ? (isLight ? e.rgb : [255, 184, 107]) : [110, 130, 165],
+        hint: '◀ ▶ wählen · ' + verb + (e.adjustable && !e.readOnly ? ' · CH +/− stellt ein' : '')
       },
-      // CH+/CH−: dimmen, Rollladen fahren, Temperatur stellen.
+      open: () => {
+        if (e.readOnly) return toast((e.name || e.id) + ': nur Anzeige');
+        GH.ha.act(e.id, 'toggle', undefined, (err) => { done(err); setTimeout(refreshHa, 500); });
+      },
       step: (dir) => {
-        if (e.readOnly || !e.adjustable) return toast(e.name + ' lässt sich nicht stufenweise stellen');
-        GH.ha.act(e.id, 'step', dir, (err) => {
-          done(err);
-          setTimeout(refreshHa, 400);
-        });
+        if (e.readOnly || !e.adjustable) return toast((e.name || e.id) + ' lässt sich nicht stufenweise stellen');
+        GH.ha.act(e.id, 'step', dir, (err) => { done(err); setTimeout(refreshHa, 400); });
       }
     };
   }
 
-  // Glasshouse liefert Zustände in der Sprache seines Dashboards; Englisches eindeutschen.
-  const DE_STATE = {
-    'on': 'An', 'off': 'Aus', 'open': 'Offen', 'opening': 'Öffnet', 'closed': 'Geschlossen', 'closing': 'Schließt',
-    'locked': 'Verriegelt', 'unlocked': 'Entriegelt', 'activate': 'Aktivieren', 'run': 'Ausführen',
-    'press': 'Drücken', 'unavailable': 'Nicht verfügbar', 'unknown': 'Unbekannt', 'heating': 'Heizt',
-    'cooling': 'Kühlt', 'idle': 'Bereit', 'playing': 'Spielt', 'paused': 'Pausiert', 'drying': 'Trocknet',
-    'watch live': 'Live ansehen', 'view': 'Ansehen', 'home': 'Zuhause', 'away': 'Abwesend'
+  // Statt die Reihe stumm auszublenden: sagen, was fehlt und wo man es einrichtet.
+  const HA_SETUP = {
+    empty: ['Noch keine Geräte',
+      'Im Dashboard unter „Home Assistant“ verbinden und Geräte zur Steuerleiste hinzufügen'],
+    error: ['Nicht erreichbar', 'Glasshouse bekommt keine Antwort von Home Assistant. Verbindung im Dashboard prüfen.'],
+    old: ['Glasshouse zu alt', 'Diese Glasshouse-Version gibt Launchern noch keine Home-Assistant-Daten. Bitte aktualisieren.']
   };
-  function deState(text) {
-    return String(text).split(' · ').map((part) => {
-      const t = DE_STATE[part.trim().toLowerCase()];
-      return t || part;
-    }).join(' · ');
+  function haSetupItem() {
+    const info = HA_SETUP[data.haStatus] || HA_SETUP.empty;
+    return {
+      key: 'ha:setup',
+      el: pill('', icon('home'), 'Home Assistant einrichten', info[0]),
+      hero: { eyebrow: 'Zuhause', title: info[0], sub: info[1] + (data.haError ? ' (' + data.haError + ')' : ''), hint: 'OK prüft erneut' },
+      open: () => { toast('Wird erneut geprüft…'); refreshHa(); }
+    };
   }
 
-  function esc(s) {
-    return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  }
+  // ================================================================ Reihen
 
-  // ---------------------------------------------------------------- Reihen
-
-  let rows = [];      // [{ id, el, strip, track, items: [{ key, el, open, step? }], col }]
+  let rows = [];      // [{ id, el, strip, track, items, col }]
   let rowIdx = 0;
 
-  function makeRow(id, title, items, sub) {
+  function makeRow(id, title, items, pills) {
     if (!items.length) return null;
     const el = document.createElement('section');
     el.className = 'row row-' + id;
     const h = document.createElement('h2');
     h.textContent = title;
-    if (sub) {
-      const s = document.createElement('small');
-      s.textContent = sub;
-      h.appendChild(s);
-    }
     el.appendChild(h);
     const strip = document.createElement('div');
-    strip.className = 'strip';
+    strip.className = 'strip' + (pills ? ' pills' : '');
     const track = document.createElement('div');
     track.className = 'track';
     strip.appendChild(track);
@@ -398,41 +551,10 @@
   }
 
   function haRow() {
-    if (data.ha.length) return makeRow('ha', 'Zuhause', data.ha.map(haCell), 'OK schaltet · CH +/− stellt ein');
-    return makeRow('ha', 'Zuhause', [haSetupCell()], 'Home Assistant');
-  }
-
-  // Statt die Reihe stumm auszublenden: sagen, was fehlt und wo man es einrichtet.
-  const HA_SETUP = {
-    empty: ['Noch keine Geräte',
-      'Im Glasshouse-Dashboard → Tab „Home Assistant“: erst „Connect to Home Assistant“ (Adresse + Token), ' +
-      'dann unter „Home Assistant control bar“ Geräte hinzufügen. Sie erscheinen dann hier.'],
-    error: ['Home Assistant nicht erreichbar',
-      'Glasshouse bekommt keine Antwort. Verbindung im Dashboard → „Home Assistant“ prüfen.'],
-    old: ['Glasshouse zu alt',
-      'Diese Glasshouse-Version kennt noch keine Home-Assistant-Daten für Launcher. Bitte Glasshouse aktualisieren.']
-  };
-
-  function haSetupCell() {
-    const info = HA_SETUP[data.haStatus] || HA_SETUP.empty;
-    const el = document.createElement('div');
-    el.className = 'note';
-    el.innerHTML = '<div class="note-ico">' + icon('home') + '</div><div class="note-body">' +
-      '<div class="note-title">' + esc(info[0]) + '</div><div class="note-text">' + esc(info[1]) +
-      (data.haStatus === 'error' && data.haError ? '<br><small>' + esc(data.haError) + '</small>' : '') +
-      '</div></div>';
-    return {
-      key: 'ha:setup',
-      el: el,
-      open: () => {
-        toast('Wird erneut geprüft…');
-        refreshHa();
-      }
-    };
+    return makeRow('ha', 'Zuhause', data.ha.length ? data.ha.map(haItem) : [haSetupItem()], true);
   }
 
   function build() {
-    // Fokus merken, damit er nach dem Neuaufbau an derselben Kachel bleibt.
     const old = rows[rowIdx];
     const oldRowId = old ? old.id : null;
     const oldKey = old && old.items[old.col] ? old.items[old.col].key : null;
@@ -441,43 +563,42 @@
     data.apps.forEach((a) => (a.folder ? more : main).push(a));
     const appList = settings.moreApps === 'end' ? main.concat(more) : main;
 
+    const apps = makeRow('apps', 'Apps', appList.map((a) => appItem(a, 'Apps')).concat([lgHomeItem()]), false);
     const ha = settings.showHa ? haRow() : null;
     const rest = [
-      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map(appCell)) : null,
-      settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputCell)) : null,
+      settings.moreApps === 'row' ? makeRow('more', 'Weitere Apps', more.map((a) => appItem(a, 'Weitere Apps')), false) : null,
+      settings.showInputs ? makeRow('inputs', 'Eingänge', data.inputs.map(inputItem), true) : null,
       settings.channels !== 'off'
-        ? makeRow('channels', 'Sender', data.channels.map((c) => channelCell(c, data.channelKind)),
-            data.channelKind === 'iptv' ? 'IPTV' : 'Antenne/Kabel')
+        ? makeRow('channels', data.channelKind === 'iptv' ? 'Sender · IPTV' : 'Sender', data.channels.map((c) => channelItem(c, data.channelKind)), true)
         : null
     ];
-    const apps = makeRow('apps', 'Apps', appList.map(appCell).concat([lgHomeCell()]));
 
     let order;
     if (settings.haRow === 'first') order = [ha, apps].concat(rest);
     else if (settings.haRow === 'last') order = [apps].concat(rest, [ha]);
     else order = [apps, ha].concat(rest);
 
-    const built = order.filter(Boolean);
+    rows = order.filter(Boolean);
     const box = $('rows');
     box.innerHTML = '';
-    built.forEach((r) => box.appendChild(r.el));
-    rows = built;
+    rows.forEach((r) => box.appendChild(r.el));
     $('empty').classList.toggle('hidden', rows.length > 0);
 
-    // Alten Fokus wiederfinden, sonst auf die erste App.
-    let r = rows.findIndex((x) => x.id === 'apps');
+    // Fokus wiederfinden; beim ersten Mal auf die zuletzt geöffnete App.
+    let r = Math.max(0, rows.findIndex((x) => x.id === 'apps'));
     let c = 0;
-    if (r === -1) r = 0;
+    const wantRow = oldRowId || 'apps';
+    const wantKey = oldKey || (recent ? 'app:' + recent.id : null);
     rows.forEach((row, ri) => {
-      if (row.id === oldRowId) {
+      if (row.id === wantRow) {
         r = ri;
-        row.items.forEach((it, ci) => { if (it.key === oldKey) c = ci; });
+        row.items.forEach((it, ci) => { if (it.key === wantKey) c = ci; });
       }
     });
     focus(r, c, true);
   }
 
-  // Nur die Home-Assistant-Reihe neu aufbauen (Zustände ändern sich oft).
+  // Nur die Zuhause-Reihe neu aufbauen (Zustände ändern sich oft).
   function refreshHa() {
     if (!settings.showHa || !GH.ha || covered) return;
     loadHa(() => {
@@ -489,11 +610,12 @@
       rows[idx] = fresh;
       fresh.col = Math.min(row.col, fresh.items.length - 1);
       fresh.track.style.transform = row.track.style.transform;
+      if (rowIdx === idx) heroKey = ''; // Bühne mit neuem Zustand zeigen, ohne Animation zu verschlucken
       focus(rowIdx, rows[rowIdx].col, true);
     });
   }
 
-  // ---------------------------------------------------------------- Fokus & Bewegung
+  // ================================================================ Fokus & Bewegung
 
   function focus(r, c, scroll) {
     if (!rows.length) return;
@@ -506,14 +628,14 @@
     });
     rowIdx = r;
     row.col = c;
-    $('hint-step').classList.toggle('hidden', row.id !== 'ha' || !data.ha.length);
+    showHero(row.items[c]);
     if (scroll !== false) {
       scrollTrack(row);
       scrollRows();
     }
   }
 
-  // Die fokussierte Zelle steht an zweiter Stelle, die vorige bleibt sichtbar.
+  // Das Element im Fokus steht an zweiter Stelle, das vorige bleibt sichtbar.
   function scrollTrack(row) {
     const first = row.items[0].el;
     const anchor = row.items[Math.max(0, row.col - 1)].el;
@@ -523,14 +645,10 @@
     row.track.style.transform = 'translateX(' + -tx + 'px)';
   }
 
-  // Die aktive Reihe rückt nach oben, ohne über das Ende hinauszuschieben.
   function scrollRows() {
-    const box = $('rows');
-    const view = $('viewport');
-    const row = rows[rowIdx];
+    const box = $('rows'), view = $('viewport'), row = rows[rowIdx];
     const max = Math.max(0, box.offsetHeight - view.clientHeight);
-    const ty = Math.min(row.el.offsetTop, max);
-    box.style.transform = 'translateY(' + -ty + 'px)';
+    box.style.transform = 'translateY(' + -Math.min(row.el.offsetTop, max) + 'px)';
   }
 
   function moveCol(step) {
@@ -544,11 +662,12 @@
     focus(target, rows[target].col);
   }
 
+  const appsIndex = () => Math.max(0, rows.findIndex((x) => x.id === 'apps'));
+
   function back() {
     const row = rows[rowIdx];
-    const appsIdx = Math.max(0, rows.findIndex((x) => x.id === 'apps'));
     if (row && row.col > 0) focus(rowIdx, 0);
-    else if (rowIdx !== appsIdx) focus(appsIdx, rows[appsIdx].col);
+    else if (rowIdx !== appsIndex()) focus(appsIndex(), rows[appsIndex()].col);
   }
 
   function current() {
@@ -578,7 +697,7 @@
     e.preventDefault();
   });
 
-  // ---------------------------------------------------------------- Lebenszyklus
+  // ================================================================ Lebenszyklus
 
   let covered = false;
   let clockTimer = null;
@@ -599,8 +718,7 @@
 
   GH.onHome(() => {
     rows.forEach((r) => { r.col = 0; });
-    const appsIdx = Math.max(0, rows.findIndex((x) => x.id === 'apps'));
-    focus(appsIdx, 0);
+    focus(appsIndex(), 0);
   });
 
   GH.onChanged(loadAll);
@@ -619,7 +737,7 @@
   }
 
   if (GH.onBeat) {
-    // Alle 5 Sekunden: Wetter und Info-Zeilen; Home Assistant alle 15 Sekunden.
+    // Alle 5 Sekunden: Wetter und Info-Karten; Home Assistant alle 15 Sekunden.
     GH.onBeat((view) => {
       if (!view || view.covered || view.screenOff) return;
       showWeather(view.weather);
@@ -630,12 +748,11 @@
   }
   if (GH.weather) GH.weather((err, w) => { if (!err) showWeather(w); });
 
-  if (GH.storage && GH.storage.onChange) {
-    GH.storage.onChange(() => loadSettings(loadAll));
-  }
+  if (GH.storage && GH.storage.onChange) GH.storage.onChange(() => loadSettings(loadAll));
 
   window.addEventListener('resize', () => focus(rowIdx, rows[rowIdx] ? rows[rowIdx].col : 0));
 
+  setGlow(null);
   startClock();
   $('empty').classList.remove('hidden');
   loadSettings(loadAll);

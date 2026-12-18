@@ -4,44 +4,53 @@
 <meta charset="utf-8">
 <title>Unser Launcher</title>
 <!--
-  Ein eigener Launcher für Glasshouse: große Kachel-Reihen für Apps,
-  Eingänge, Sender und Home Assistant. Geschrieben für webOS 5 und neuer
-  (Chromium 68): kein flex-gap, kein ?. / ??, kein clamp().
-  Glasshouse fügt /assets/home-kit.js als erstes Skript im <head> ein.
+  Unser Launcher für Glasshouse – Design „Spotlight mit Bento-Karten“:
+  oben Karten (Uhr, Wetter, Werte aus Home Assistant, zuletzt geöffnet),
+  darunter eine Bühne für das Element im Fokus, deren Farbschein der App
+  folgt, und darunter die Reihen.
+  Für webOS 5 und neuer (Chromium 68). Glasshouse fügt /assets/home-kit.js
+  als erstes Skript im <head> ein.
 -->
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="size-m">
 <div id="bg"></div>
 <div id="shade"></div>
+<div id="glowA" class="glow"></div>
+<div id="glowB" class="glow"></div>
 
-<header id="top">
-  <div id="clockbox">
+<section id="bento">
+  <div class="card c-clock">
     <div id="clock">--:--</div>
     <div id="date"></div>
   </div>
-  <div id="info"></div>
-  <div id="weather" class="hidden">
+  <div class="card c-weather hidden" id="weather">
+    <div class="k" id="wcity"></div>
+    <div class="big" id="wtemp"></div>
+    <div class="k" id="wtext"></div>
     <div id="wicon"></div>
-    <div>
-      <div id="wtemp"></div>
-      <div id="wtext"></div>
-    </div>
   </div>
-</header>
+  <div id="recent" class="card c-recent hidden"></div>
+</section>
+
+<section id="hero">
+  <div id="eyebrow"></div>
+  <div id="title"></div>
+  <div id="sub"></div>
+</section>
 
 <main id="viewport">
   <div id="rows"></div>
   <div id="empty" class="hidden">Lade…</div>
 </main>
 
-<footer id="hints">
+<footer id="keys">
   <span><i class="key red"></i>LG Home</span>
-  <span><i class="key green"></i>Home Assistant</span>
+  <span><i class="key green"></i>HA-Leiste</span>
   <span><i class="key yellow"></i>TV-Guide</span>
   <span><i class="key blue"></i>Neu laden</span>
-  <span id="hint-step" class="extra hidden">CH +/− dimmt bzw. stellt ein</span>
 </footer>
+<div id="hint"></div>
 
 <div id="toast" class="hidden"></div>
 

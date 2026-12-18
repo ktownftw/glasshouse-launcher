@@ -24,6 +24,28 @@
       "default": true
     },
     {
+      "key": "glow",
+      "type": "toggle",
+      "label": {
+        "en": "Colour glow of the focused app",
+        "de": "Farbschein der App im Fokus"
+      },
+      "help": {
+        "en": "The background takes on the colour of the app's icon.",
+        "de": "Der Hintergrund leuchtet in der Farbe des App-Icons."
+      },
+      "default": true
+    },
+    {
+      "key": "showRecent",
+      "type": "toggle",
+      "label": {
+        "en": "Show last opened app",
+        "de": "Zuletzt geöffnete App zeigen"
+      },
+      "default": true
+    },
+    {
       "key": "channels",
       "type": "select",
       "label": {
