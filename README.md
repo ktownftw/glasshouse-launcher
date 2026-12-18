@@ -3,6 +3,9 @@
 Eigener Startbildschirm für [Glasshouse](https://github.com/rorygallagher2024/glasshouse)
 auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 
+**Live-Demo im Browser:** https://ktownftw.github.io/glasshouse-launcher/ (mit Beispieldaten,
+Bedienung mit Pfeiltasten, Enter und Esc).
+
 ![Vorschau](vorschau.png)
 
 ## Aufbau
@@ -19,6 +22,11 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 - **Akku der Fernbedienung** unter dem Datum, rot mit „bitte laden“, wenn er schwach ist.
 - **Hintergrundbilder:** Eigenes Bild aus dem Dashboard oder eines von sechs mitgelieferten
   (Nordlicht, Ozean, Sonnenuntergang, Galaxie, Winterwald, Graphit).
+- **Seidenwellen:** bewegter Hintergrund aus Stofffalten, vom Grafikchip berechnet (WebGL).
+  Das Licht folgt dem Fokus, eine Welle trägt die Farben der neuen App über den Stoff.
+  Schafft der Chip es nicht, wird das Bild kleiner statt langsamer; ohne WebGL bleibt das Bild.
+- **Pixel-Logo:** Das Logo wird von den Rändern aus aus seiner Kachel geschnitten, auch bei
+  Verläufen; Bilder, die die Kachel füllen, bleiben Kachel. Beim App-Start in feinerem Raster.
 - **Schneemodus:** Flocken und Schneekristalle fallen über den Bildschirm, unten wächst eine
   Schneedecke. Aus, im Dezember (Standard), wenn es draußen schneit (laut Wetter) oder immer.
   Läuft als CSS-Animation auf dem Grafikchip und pausiert, solange eine App läuft.
@@ -113,4 +121,12 @@ Push aus (`.github/workflows/tests.yml`).
 
 Ein paar Ideen stammen aus [Silk](https://github.com/alharethh/glasshouse-silk) von alharethh
 (MIT-Lizenz): App-Start ohne Ladebildschirm über den App-Manager, Farbschein aus zwei Icon-Farben,
-Vorberechnen der Icons im Hintergrund und das sofortige Erkennen per `visibilitychange`.
+Vorberechnen der Icons im Hintergrund, das sofortige Erkennen per `visibilitychange`, das
+Ausschneiden der Logos von den Rändern aus und die Live-Demo. Der Shader der Seidenwellen ist
+aus Silk übernommen.
+
+## Live-Demo
+
+`.github/workflows/pages.yml` baut bei jedem Push auf `main` die Demo: der Launcher mit
+`tests/mock.js` (Beispieldaten) und `demo/demo.js` (tut so, als würde eine App starten).
+Einmalig nötig: im Repo unter Settings → Pages bei „Source“ **GitHub Actions** wählen.

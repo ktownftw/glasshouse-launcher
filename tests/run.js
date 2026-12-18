@@ -250,6 +250,8 @@ async function launching(b) {
   let p = await launch(b, { luna: 'ok' });
   await p.key('Enter'); await p.settle();
   check('startet über den App-Manager ohne Ladebildschirm', await p.ev(() => __luna.length === 1 && __luna[0].indexOf('applicationManager/launch') !== -1 && __luna[0].indexOf('"noSplash":true') !== -1 && __luna[0].indexOf('"id":"netflix"') !== -1), await p.ev(() => __luna));
+  await p.waitForTimeout(300);
+  check('Startbild in feinem, scharfem Raster', await p.ev(() => { const w = document.getElementById('pix').width; return w >= 600 && w % 44 === 0; }), await p.ev(() => document.getElementById('pix').width));
   check('Pixel-Logo in der Mitte, Rest gedimmt', await p.ev(() => document.body.classList.contains('launching') && document.getElementById('launchmsg').textContent === 'Netflix wird geöffnet …'));
   await p.clock.runFor(2000); await p.waitForTimeout(50);
   check('kein doppelter Start über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') === -1));
@@ -274,6 +276,15 @@ async function launching(b) {
   await p.ev(() => { window.Glasshouse.open = (k, id, cb) => cb(new Error('nicht installiert')); });
   await p.key('Enter'); await p.settle();
   check('Fehler: Meldung statt Startbild', await p.ev(() => !document.body.classList.contains('launching') && document.getElementById('toast').textContent.indexOf('Netflix ließ sich nicht öffnen') === 0), await p.ev(() => document.getElementById('toast').textContent));
+  check('Logo aus Kachel mit Verlauf ausgeschnitten, Foto bleibt Kachel', await p.evaluate(async () => {
+    const svg = (body) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">' + body + '</svg>');
+    const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+    const grad = await load(svg('<defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f107a3"/></linearGradient></defs><rect width="256" height="256" fill="url(#g)"/><path d="M90 70 L190 128 L90 186 Z" fill="#fff"/>'));
+    const photo = await load(svg('<filter id="n"><feTurbulence baseFrequency="0.03" numOctaves="4"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"/></filter><rect width="256" height="256" filter="url(#n)"/>'));
+    const a = __launcherTest.cutLogo(grad, false), f = __launcherTest.cutLogo(grad, true);
+    const white = a && a.filter((c) => c[2] > 200 && c[3] > 200 && c[4] > 200).length > a.length * 0.95;
+    return !!(a && white && a.n === 28 && f && f.n === 44 && __launcherTest.cutLogo(photo, false) === null);
+  }));
   check('zwei Farben aus einem zweifarbigen Icon', await p.evaluate(() => new Promise((res) => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="32" height="64" fill="#e01020"/><rect x="32" width="32" height="64" fill="#1040e0"/></svg>';
     __launcherTest.iconColours('data:image/svg+xml,' + encodeURIComponent(svg), (c) => res(!!(c && c[0] && c[1] && Math.abs(c[0][0] - c[1][0]) > 100)));
@@ -304,6 +315,13 @@ async function cards(b) {
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
   const q = await launch(b, { store: { background: 'winterwald', snow: 'weather' } });
+  const w = await launch(b, { store: { background: 'wellen' } });
+  await w.clock.runFor(500); await w.waitForTimeout(200);
+  const wv = await w.ev(() => ({ on: document.body.classList.contains('waves'), gl: !!document.createElement('canvas').getContext('webgl') }));
+  check('Seidenwellen an (oder ohne WebGL sauber ausgelassen)', wv.gl ? wv.on : !wv.on, wv);
+  await w.ev(() => __gh.cov(true));
+  check('Seidenwellen ohne Fehler, auch beim Verdecken', !w.errors.length, w.errors);
+  await w.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
   check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
   await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));
@@ -334,7 +352,9 @@ async function cards(b) {
 (async () => {
   const b = await chromium.launch();
   try {
-    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards]) await t(b);
+    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards];
+    const only = process.env.ONLY;
+    for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
   } finally {
     await b.close();

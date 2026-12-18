@@ -1,0 +1,33 @@
+# Live-Demo auf GitHub Pages: der Launcher mit nachgebautem Glasshouse (tests/mock.js).
+# Einmalig nötig: Settings → Pages → Source: „GitHub Actions“.
+name: Demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Seite zusammenstellen
+        run: |
+          mkdir _site
+          cp -r index.html style.css launcher.js images fonts _site/
+          cp tests/mock.js demo/demo.js _site/
+          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="viewport" content="width=device-width">\n<script src="mock.js"></script>\n<script src="demo.js"></script>|' _site/index.html
+          grep -q 'src="demo.js"' _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -251,7 +251,7 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
-  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb) }; // nur für die Tests
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]) }; // nur für die Tests
   const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
@@ -326,6 +326,7 @@
   function setGlow(rgb, rgb2) {
     const use = settings.glow && rgb ? rgb : ACCENT;
     const second = settings.glow && rgb && rgb2 ? rgb2 : null;
+    wavesPick(use, second);
     const key = use.join(',') + (second ? '|' + second.join(',') : '');
     if (!settings.glow) {
       $('glowA').classList.remove('show');
@@ -560,7 +561,7 @@
   // Symbole (Geräte, Eingänge) und Sendernummern in der Farbe des Scheins gezeichnet.
   // Bei jedem Wechsel setzen sich die Pixel in zufälliger Reihenfolge zusammen.
 
-  const PIX_N = 28, PIX_CELL = 12, PIX_GAP = 2;
+  const PIX_N = 28, PIX_CELL = 12, PIX_GAP = 2, PIX_RES = 420;
   let pixKey = '', pixFrame = 0;
 
   function pixGlyph(name) {
@@ -572,42 +573,111 @@
   // Bei App-Icons: einfarbigen Hintergrund (Farbe der Ecken) erkennen und das Logo
   // davor auf die ganze Fläche vergrößern. Liefert das Quell-Rechteck und die
   // Hintergrundfarbe, oder null, wenn das Icon keinen einfarbigen Hintergrund hat.
-  function logoBox(img) {
-    const M = 64, c = document.createElement('canvas');
+  // Logo aus dem Icon ausschneiden (Idee aus Silk): Der Hintergrund wird von den
+  // Rändern aus geflutet, Schritt für Schritt nur zu ähnlichen Nachbarn. So fällt
+  // auch ein Verlauf weg, während scharfe Logo-Kanten stehen bleiben. Danach wird
+  // auf das Raster verkleinert: eine Zelle leuchtet, wenn sie zu 40 % Logo ist.
+  // Liefert die Zellen oder null (dann ist es ein Bild, das die Kachel füllt).
+  function cutLogo(img, fine, base) {
+    const M = fine ? 192 : 128, n = M * M;
+    const c = document.createElement('canvas');
     c.width = c.height = M;
     const g = c.getContext('2d');
     g.drawImage(img, 0, 0, M, M);
     let px;
     try { px = g.getImageData(0, 0, M, M).data; } catch (e) { return null; }
-    const at = (x, y) => { const i = (y * M + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; };
-    const corners = [at(8, 8), at(M - 9, 8), at(8, M - 9), at(M - 9, M - 9)];
-    const bg = [0, 1, 2].map((k) => Math.round(corners.reduce((sum, c2) => sum + c2[k], 0) / 4));
-    const near = (c2) => Math.abs(c2[0] - bg[0]) + Math.abs(c2[1] - bg[1]) + Math.abs(c2[2] - bg[2]) < 70;
-    if (!corners.every(near) || corners.some((c2) => c2[3] < 200)) return null;
-    let x0 = M, y0 = M, x1 = -1, y1 = -1, n = 0;
-    for (let y = 0; y < M; y++) {
-      for (let x = 0; x < M; x++) {
-        const c2 = at(x, y);
-        if (c2[3] < 110 || near(c2)) continue;
-        n++;
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    const d = (p, q) => Math.abs(px[p * 4] - px[q * 4]) + Math.abs(px[p * 4 + 1] - px[q * 4 + 1]) + Math.abs(px[p * 4 + 2] - px[q * 4 + 2]);
+    const clear = (p) => px[p * 4 + 3] < 128;
+    // Rand der Kachel ruhig genug? Ein Foto hat hier viel Unruhe.
+    const e = Math.round(M * 0.04), ring = [];
+    for (let k = e; k < M - e; k += M / 64) ring.push(e * M + k, (M - 1 - e) * M + k, k * M + e, k * M + M - 1 - e);
+    const solid = ring.filter((p) => !clear(p));
+    const plate = solid.length > ring.length * 0.4;
+    if (plate) {
+      let rough = 0;
+      for (let k = 4; k < ring.length; k++) rough += d(ring[k], ring[k - 4]);
+      if (rough / ring.length > 14) return null;
+    }
+    // Fluten
+    const bg = new Uint8Array(n), todo = [];
+    const add = (p, from) => {
+      if (bg[p]) return;
+      if (clear(p) || from < 0 || (!clear(from) && d(p, from) < 34)) { bg[p] = 1; todo.push(p); }
+    };
+    for (let k = 0; k < M; k++) { add(k, -1); add(n - 1 - k, -1); add(k * M, -1); add(k * M + M - 1, -1); }
+    while (todo.length) {
+      const p = todo.pop(), x = p % M;
+      if (x) add(p - 1, p);
+      if (x < M - 1) add(p + 1, p);
+      if (p >= M) add(p - M, p);
+      if (p < n - M) add(p + M, p);
+    }
+    // Löcher in Buchstaben (z. B. im „O“) haben die Farbe der Kachel.
+    let pr = 0, pg = 0, pb = 0, pn = 0;
+    for (let p = 0; p < n; p += 7) if (bg[p] && !clear(p)) { pr += px[p * 4]; pg += px[p * 4 + 1]; pb += px[p * 4 + 2]; pn++; }
+    if (plate && pn) {
+      pr /= pn; pg /= pn; pb /= pn;
+      for (let p = 0; p < n; p++) {
+        if (!bg[p] && !clear(p) && Math.abs(px[p * 4] - pr) + Math.abs(px[p * 4 + 1] - pg) + Math.abs(px[p * 4 + 2] - pb) < 40) bg[p] = 1;
       }
     }
-    if (n < 12) return null;
-    // Rechteck um das Logo, mit etwas Rand
-    const w = x1 - x0 + 1 + 4, h = y1 - y0 + 1 + 4;
-    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, k = img.naturalWidth / M || img.width / M;
-    return { cx: cx * k, cy: cy * k, w: w * k, h: h * k, bg: bg };
+    // Wie viel Logo ist übrig, und wo?
+    let x0 = M, y0 = M, x1 = -1, y1 = -1, fg = 0, farthest = 0;
+    const off = (p) => Math.abs(px[p * 4] - pr) + Math.abs(px[p * 4 + 1] - pg) + Math.abs(px[p * 4 + 2] - pb);
+    for (let p = 0; p < n; p++) {
+      if (bg[p] || clear(p)) continue;
+      fg++;
+      if (pn && off(p) > farthest) farthest = off(p);
+      const x = p % M, y = (p / M) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (fg < n * 0.012 || fg > n * 0.8) return null;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, wide = w / h;
+    // Breite Schriftzüge (z. B. NETFLIX) brauchen ein feineres Raster.
+    const N = fine ? (wide > 3 ? 84 : wide > 1.6 ? 64 : 44) : (wide > 3 ? 56 : wide > 1.6 ? 42 : PIX_N);
+    const side = Math.max(w, h) * 1.08, ox = (x0 + x1 + 1) / 2 - side / 2, oy = (y0 + y1 + 1) / 2 - side / 2, cs = side / N;
+    const tint = lighter(base);
+    const out = [];
+    for (let cy = 0; cy < N; cy++) {
+      for (let cx = 0; cx < N; cx++) {
+        const sx0 = Math.floor(ox + cx * cs), sx1 = Math.max(sx0 + 1, Math.floor(ox + (cx + 1) * cs));
+        const sy0 = Math.floor(oy + cy * cs), sy1 = Math.max(sy0 + 1, Math.floor(oy + (cy + 1) * cs));
+        let all = 0, on = 0, r = 0, gg = 0, bb = 0, kn = 0, kr = 0, kg = 0, kb = 0;
+        for (let y = sy0; y < sy1; y++) {
+          if (y < 0 || y >= M) { all += sx1 - sx0; continue; }
+          for (let x = sx0; x < sx1; x++) {
+            all++;
+            if (x < 0 || x >= M) continue;
+            const p = y * M + x;
+            if (bg[p] || clear(p)) continue;
+            on++; r += px[p * 4]; gg += px[p * 4 + 1]; bb += px[p * 4 + 2];
+            // Kern des Logos: deutlich anders als die Kachel (ohne Kantenglättung)
+            if (!pn || off(p) > farthest * 0.6) { kn++; kr += px[p * 4]; kg += px[p * 4 + 1]; kb += px[p * 4 + 2]; }
+          }
+        }
+        if (!on || on < all * 0.4 || (pn && !kn)) continue; // nur Kantenglättung: weglassen
+        let col = kn ? [Math.round(kr / kn), Math.round(kg / kn), Math.round(kb / kn)] : [Math.round(r / on), Math.round(gg / on), Math.round(bb / on)];
+        if (Math.max(col[0], col[1], col[2]) < 70) col = tint; // dunkles Logo sichtbar machen
+        out.push([cx, cy, col[0], col[1], col[2]]);
+      }
+    }
+    // Einzelne Punkte ohne Nachbarn sind Staub aus Schattierungen im Icon.
+    const has = {};
+    out.forEach((q) => { has[q[0] + ',' + q[1]] = 1; });
+    const res = out.filter((q) => has[(q[0] - 1) + ',' + q[1]] || has[(q[0] + 1) + ',' + q[1]] || has[q[0] + ',' + (q[1] - 1)] || has[q[0] + ',' + (q[1] + 1)]);
+    if (res.length < Math.max(6, N * N * 0.02)) return null;
+    res.n = N;
+    return res;
   }
 
   // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
-  function pixSample(h, cb, N, base) {
-    N = N || PIX_N;
+  function pixSample(h, cb, N, base, fine) {
+    N = N || (fine ? 44 : PIX_N);
     base = base || glowRgb;
     const c = document.createElement('canvas');
     c.width = c.height = N;
     const g = c.getContext('2d');
-    const read = (kind, bg) => {
+    const read = (kind) => {
       let px;
       try { px = g.getImageData(0, 0, N, N).data; } catch (e) { return cb(null); }
       const tint = lighter(base);
@@ -617,24 +687,16 @@
         for (let x = 0; x < N; x++) {
           const i = (y * N + x) * 4;
           if (px[i + 3] < 110) continue;
-          if (bg && Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 130) continue;
           if (kind === 'tile') {
             const cx = x + 0.5, cy = y + 0.5;
             const dx = Math.max(r0 - cx, 0, cx - (N - r0)), dy = Math.max(r0 - cy, 0, cy - (N - r0));
             if (dx * dx + dy * dy > r0 * r0) continue;
           }
           let col = kind === 'glyph' ? tint : [px[i], px[i + 1], px[i + 2]];
-          if (kind === 'logo' && col[0] + col[1] + col[2] < 150) col = tint; // dunkles Logo sichtbar machen
           out.push([x, y, col[0], col[1], col[2]]);
         }
       }
-      // Einzelne Punkte ohne Nachbarn sind Staub aus Schattierungen im Icon.
-      let res = out;
-      if (kind === 'logo') {
-        const has = {};
-        out.forEach((c) => { has[c[0] + ',' + c[1]] = 1; });
-        res = out.filter((c) => has[(c[0] - 1) + ',' + c[1]] || has[(c[0] + 1) + ',' + c[1]] || has[c[0] + ',' + (c[1] - 1)] || has[c[0] + ',' + (c[1] + 1)]);
-      }
+      const res = out;
       res.n = N;
       cb(res);
     };
@@ -651,14 +713,10 @@
     const img = new Image();
     img.onload = () => {
       if (!h.iconUrl) { g.drawImage(img, 2, 2, N - 4, N - 4); return read('glyph'); }
-      const box = logoBox(img);
-      if (!box) { g.drawImage(img, 0, 0, N, N); return read('tile'); }
-      // Breite Schriftzüge (z. B. NETFLIX) brauchen ein feineres Raster.
-      const wide = box.w / box.h;
-      if (N === PIX_N && wide > 1.6) return pixSample(h, cb, wide > 3 ? 56 : 42, base);
-      const side = Math.max(box.w, box.h);
-      g.drawImage(img, box.cx - side / 2, box.cy - side / 2, side, side, 0, 0, N, N);
-      read('logo', box.bg);
+      const cells = cutLogo(img, fine, base);
+      if (cells) return cb(cells);
+      g.drawImage(img, 0, 0, N, N);
+      read('tile');
     };
     img.onerror = () => cb(null);
     img.src = h.iconUrl || pixGlyph(h.pix || 'apps');
@@ -666,7 +724,8 @@
 
   function showPixel(item, force) {
     if (!item || (!pixOn() && !force)) return;
-    const key = item.key + '|' + glowRgb.join(',');
+    const fine = !!launching;
+    const key = item.key + '|' + glowRgb.join(',') + (fine ? '|f' : '');
     if (key === pixKey) return;
     pixKey = key;
     const cached = pixCache[key];
@@ -679,11 +738,16 @@
         const j = Math.floor(Math.random() * (i + 1));
         const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
       }
-      const pitch = cv.width / (cells.n || PIX_N), s = pitch * (PIX_CELL - PIX_GAP) / PIX_CELL;
+      // Ganzzahlige Pixel in hoher Auflösung, damit die Kanten scharf bleiben.
+      // So groß wie angezeigt (38vh), beim App-Start anderthalbmal so groß.
+      const N = cells.n || PIX_N, res = PIX_RES * (fine ? 1.5 : 1) * Math.max(1, window.innerHeight / 1080);
+      const pitch = Math.max(4, Math.round(res / N)), size = N * pitch;
+      if (cv.width !== size) { cv.width = size; cv.height = size; }
+      const s = pitch - Math.max(1, Math.round(pitch * PIX_GAP / PIX_CELL));
       // Beim schnellen Blättern sofort ganz zeichnen statt die Animation neu zu starten.
       const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 420;
       pixLastAt = t0;
-      const shine = Math.max(1, pitch / 4);
+      const shine = Math.max(1, Math.round(pitch / 4));
       let drawn = 0;
       g.clearRect(0, 0, cv.width, cv.height);
       const step = (now) => {
@@ -703,7 +767,7 @@
     pixSample(item.hero, (cells) => {
       pixStore(key, cells);
       if (pixKey === key) use(cells && pixCopy(cells));
-    });
+    }, 0, null, fine);
   }
   // Abgetastete Logos: Laden, Dekodieren und Auslesen nur einmal pro Element und Farbe.
   const pixCache = {}, pixOrder = [];
@@ -740,6 +804,128 @@
       pixSample(it.hero, (cells) => { pixStore(key, cells); setTimeout(prepNext, 0); }, undefined, glow);
     }));
   }
+
+  // ================================================================ Seidenwellen
+  // Der Shader stammt aus Silk (github.com/alharethh/glasshouse-silk, MIT-Lizenz):
+  // Stofffalten, die der Grafikchip in jedem Bild neu berechnet. Das Licht folgt dem
+  // Fokus, eine Welle trägt die Farbe der neuen App über den Stoff. Schafft der Chip
+  // es nicht, wird das Bild kleiner statt langsamer. Ohne WebGL bleibt alles beim Alten.
+  const SILK_FS = "precision highp float;\nuniform vec2 S;uniform float t,fx,gust,wave,open,rest;uniform mediump vec3 A0,A1,B0,B1;\nvec3 W(vec3 u){float x=fract(u.x*.15915494+.25)-.5,k=abs(x)*2.,m=k*(1.-k);return vec3(1.-2.*k*(k+2.*m),(x<0.?3.8197186:-3.8197186)*m*u.yz);}\nvec3 T(float s){return vec3(t*s,0.,0.);}\nvoid main(){\n  vec2 p=vec2(gl_FragCoord.x,S.y-gl_FragCoord.y)/S.y;        // 1.78 across, 1 down\n  vec3 a=vec3(dot(p,vec2(.95,-.31)),.95,-.31),b=vec3(dot(p,vec2(.465,1.425)),.465,1.425);\n  b+=.3*W(a*2.1+T(.18))+.15*W(a*3.9-b*1.1-T(.14));\n  a+=.24*W(b*1.5+T(.12));\n  b+=.085*W(a*5.1+b*2.3+T(.17));\n  vec3 q=b*4.1+.6*W(a*1.5+T(.09));\n  vec3 h=.46*W(q)+.26*W(q*1.9+a*1.7+1.2*W(a*1.2-T(.1)))+.11*W(q*3.7-a*2.9+T(.15))+.032*W(q*8.3+a*4.6-T(.17));\n  if(gust>.01)h+=gust*.05*W(a*6.5-b*5.-T(3.2));\n  vec3 n=normalize(vec3(-h.yz*.2,1.));\n  vec3 l=normalize(vec3((fx-p.x)*.62,-.7,.62)),v=normalize(l+vec3(0.,0.,1.));\n  mediump float d=max(dot(n,l),0.),s=max(dot(n,v),0.),s2=s*s,s4=s2*s2,s8=s4*s4,s16=s8*s8;\n  mediump float under=max(dot(n,normalize(vec3(-.35,.8,.42))),0.);under*=under;\n  mediump float deep=.3+.7*smoothstep(-.75,.55,h.x);         // down in a fold is darker\n  mediump float I=(.014+.11*d*d*d+.42*s8*s4)*deep,G=.17*s16*s16*s16*deep;\n  vec2 c=(p-vec2(mix(.889,fx,.4),.3))*vec2(.8,1.05);\n  mediump float reach=exp(-dot(c,c)*1.4)*1.22,low=1.-smoothstep(.26,.8,p.y)*(1.-.5*rest);\n  reach*=low*low*(3.-2.*low);\n  reach*=mix(1.,.5,smoothstep(.75,.1,p.x)*smoothstep(.42,.08,p.y));   // softer behind the clock\n  float far=length((p-vec2(fx,.8))*vec2(1.,1.15))+.1*h.x;\n  mediump float k=1.-smoothstep(wave-.3,wave+.02,far);\n  mediump vec3 one=mix(A0,B0,k),two=mix(A1,B1,k);\n  mediump float e=(far-wave+.14)/.13,edge=wave<2.4?exp(-e*e):0.;\n  mediump vec3 col=mix(two,one,smoothstep(.1,.7,s4))*I*(1.+edge*.9)+two*under*under*.36*deep+mix(vec3(1.),one,.62)*G;\n  col*=reach*mix(1.,.34+.05*sin(t*2.6),open);\n  gl_FragColor=vec4(1.-exp(-col*1.55)+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);\n}";
+  const PLAIN = [[0.87, 0.91, 0.98], [0.37, 0.45, 0.6]];
+  const liftC = (c) => { const m = Math.max(c[0], c[1], c[2], 1); return c.map((v) => Math.min(1, (v / m) * 0.9 + 0.06)); };
+  const shadeC = (c) => [c[0] * 0.55 + c[2] * 0.12, c[1] * 0.55 + c[0] * 0.06, c[2] * 0.6 + c[0] * 0.1];
+  const W = {
+    gl: null, U: {}, ready: false, running: false, failed: false,
+    sizes: [960, 800, 640], size: 0, seen: 0, slow: 0, last: 0, odd: 0, prev: 0, waveAt: -9, fxEl: null,
+    v: { t: 40 + Math.random() * 600, fx: 1.2, gust: 0, wave: 9, open: 0, rest: 0, from: PLAIN, to: PLAIN }
+  };
+  const wavesOn = () => settings.background === 'wellen' && !W.failed;
+  const secs = () => performance.now() / 1000;
+  const toward = (v, to, k, dt) => v + (to - v) * (1 - Math.exp(-dt * k));
+
+  function wavesSetup() {
+    const cv = $('waves');
+    const opt = { alpha: false, antialias: false, depth: false, stencil: false };
+    const gl = W.gl || cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt);
+    if (!gl) throw new Error('kein WebGL');
+    W.gl = gl;
+    const P = gl.createProgram();
+    [[gl.VERTEX_SHADER, 'attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'], [gl.FRAGMENT_SHADER, SILK_FS]].forEach((q) => {
+      const sh = gl.createShader(q[0]);
+      gl.shaderSource(sh, q[1]);
+      gl.compileShader(sh);
+      gl.attachShader(P, sh);
+    });
+    gl.bindAttribLocation(P, 0, 'v');
+    gl.linkProgram(P);
+    if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P));
+    gl.useProgram(P);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    ['S', 't', 'fx', 'gust', 'wave', 'open', 'rest', 'A0', 'A1', 'B0', 'B1'].forEach((n) => { W.U[n] = gl.getUniformLocation(P, n); });
+    W.ready = true;
+  }
+
+  function wavesDraw() {
+    const gl = W.gl, cv = $('waves'), v = W.v, U = W.U;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(U.S, cv.width, cv.height);
+    ['t', 'fx', 'gust', 'wave', 'open', 'rest'].forEach((n) => gl.uniform1f(U[n], v[n]));
+    gl.uniform3fv(U.A0, v.from[0]); gl.uniform3fv(U.A1, v.from[1]);
+    gl.uniform3fv(U.B0, v.to[0]); gl.uniform3fv(U.B1, v.to[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function wavesStep(dt) {
+    const v = W.v, q = (secs() - W.waveAt) / 0.95;
+    if (W.fxEl) { // Licht folgt dem Fokus (einmal messen pro Wechsel)
+      const r = W.fxEl.getBoundingClientRect();
+      W.fxTo = (r.left + r.width / 2) / window.innerHeight;
+      W.fxEl = null;
+    }
+    v.gust = toward(v.gust, 0, 1.1, dt);
+    v.t += dt * (0.82 + v.gust * 0.9);
+    v.fx = toward(v.fx, W.fxTo || 1.2, 2.8, dt);
+    v.wave = q < 1 ? 0.02 + 2.2 * (1 - Math.pow(1 - q, 1.7)) : 9;
+    v.open = toward(v.open, launching ? 1 : 0, launching ? 7 : 4, dt);
+    const rest = document.body.classList.contains('idle') || document.body.classList.contains('night');
+    v.rest = toward(v.rest, rest ? 1 : 0, rest ? 1.1 : 4, dt);
+  }
+
+  function wavesFrame(ts) {
+    if (!W.running) return;
+    if (!wavesAlive()) { W.running = false; return; }
+    requestAnimationFrame(wavesFrame);
+    const gap = W.last ? ts - W.last : 16;
+    W.last = ts;
+    // Kommt der Chip nicht mit, wird das Bild kleiner statt langsamer.
+    if (gap < 400 && !launching) { W.seen++; if (gap > 26) W.slow++; }
+    if (W.seen >= 120) {
+      if (W.slow > 36 && W.size < W.sizes.length - 1) {
+        W.size++;
+        const cv = $('waves');
+        cv.width = W.sizes[W.size];
+        cv.height = Math.round(W.sizes[W.size] * 9 / 16);
+      }
+      W.seen = W.slow = 0;
+    }
+    W.odd ^= 1;
+    if (W.odd) return; // 30 Bilder pro Sekunde reichen
+    const n = secs(), dt = Math.min(0.1, n - (W.prev || n));
+    W.prev = n;
+    wavesStep(dt);
+    wavesDraw();
+  }
+
+  const wavesAlive = () => wavesOn() && W.ready && !covered && !screenOff && !document.hidden;
+
+  function wavesCheck() {
+    const on = wavesOn();
+    if (on && !W.ready && !W.failed) {
+      try { wavesSetup(); } catch (e) { W.failed = true; console.warn('Seidenwellen aus:', e.message); }
+    }
+    document.body.classList.toggle('waves', wavesOn() && W.ready);
+    if (wavesAlive() && !W.running) {
+      W.running = true; W.last = 0; W.prev = 0; W.seen = W.slow = 0;
+      requestAnimationFrame(wavesFrame);
+    }
+  }
+
+  // Neue Farbe: eine Welle trägt sie über den Stoff.
+  function wavesPick(rgb, rgb2) {
+    const one = liftC(rgb), c = [one, rgb2 ? liftC(rgb2) : shadeC(one)];
+    const v = W.v, n = secs();
+    if (v.to[0].join() === c[0].join() && v.to[1].join() === c[1].join()) return;
+    if (n - W.waveAt > 0.4) { v.from = v.to; W.waveAt = n; }
+    v.to = c;
+    v.gust = Math.min(1, v.gust + 0.55);
+  }
+  function wavesFocus(el) { W.fxEl = el; W.v.gust = Math.min(1, W.v.gust + 0.25); }
+
+  $('waves').addEventListener('webglcontextlost', (e) => { e.preventDefault(); W.ready = false; W.running = false; });
+  $('waves').addEventListener('webglcontextrestored', () => { try { wavesSetup(); wavesCheck(); } catch (e) { W.failed = true; wavesCheck(); } });
 
   // ================================================================ App-Start
   // Nach Silk (github.com/alharethh/glasshouse-silk, MIT): Die App direkt beim
@@ -797,7 +983,9 @@
     if (!launching) return;
     launching = null;
     document.body.classList.remove('launching');
-    if (!pixOn()) { pixKey = ''; const cv = $('pix'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+    pixKey = '';
+    if (!pixOn()) { const cv = $('pix'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+    else { const it = current(); if (it) showPixel(it); }
   }
 
   // Der Fernseher meldet sofort, wenn eine App vorne ist oder wieder weg –
@@ -1287,6 +1475,7 @@
     activeRowEl = row.el;
     if (tx !== null && tx !== row.tx) { row.tx = tx; row.track.style.transform = 'translateX(' + -tx + 'px)'; }
     if (ty !== null && ty !== rowsTy) { rowsTy = ty; $('rows').style.transform = 'translateY(' + -ty + 'px)'; }
+    wavesFocus(el);
     showHero(row.items[c]);
   }
 
@@ -1525,6 +1714,7 @@
   }
 
   function snowCheck() {
+    wavesCheck();
     const want = wantSnow();
     if (want === snowOn) return;
     snowOn = want;

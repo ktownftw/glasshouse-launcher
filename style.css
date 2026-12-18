@@ -282,3 +282,11 @@ body.launching #pix {
 }
 body.launching #bento, body.launching #hero, body.launching #viewport, body.launching #hint { opacity: 0.08; }
 @keyframes pix-pulse { from { opacity: 1; } to { opacity: 0.6; } }
+
+/* ---------- Seidenwellen (Shader aus Silk, MIT) ---------- */
+#waves { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+body.waves #waves { display: block; }
+body.waves #bg, body.waves .glow { display: none; }
+body.waves #shade { background: linear-gradient(to bottom, rgba(7,8,13,0.2) 0%, rgba(7,8,13,0.35) 50%, rgba(7,8,13,0.7) 100%); }
+body.waves.night #waves { opacity: 0.6; }
+body.waves.idle #waves { opacity: 0.5; transition: opacity 2s ease; }

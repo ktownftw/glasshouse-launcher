@@ -271,8 +271,8 @@
         "de": "Aussehen · Hintergrundbild"
       },
       "help": {
-        "en": "“Own picture” is the wallpaper set under Colours.",
-        "de": "„Eigenes Bild“ ist das Hintergrundbild unter Farben."
+        "en": "“Own picture” is the wallpaper set under Colours. “Silk waves” moves with the focus and takes the app's colours.",
+        "de": "„Eigenes Bild“ ist das Hintergrundbild unter Farben. „Seidenwellen“ bewegen sich mit dem Fokus und nehmen die Farben der App an."
       },
       "options": [
         {
@@ -280,6 +280,13 @@
           "label": {
             "en": "Own picture",
             "de": "Eigenes Bild"
+          }
+        },
+        {
+          "value": "wellen",
+          "label": {
+            "en": "Silk waves (animated)",
+            "de": "Seidenwellen (bewegt)"
           }
         },
         {
