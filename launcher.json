@@ -107,6 +107,13 @@
       },
       "options": [
         {
+          "value": "xs",
+          "label": {
+            "en": "Extra small",
+            "de": "Sehr klein"
+          }
+        },
+        {
           "value": "s",
           "label": {
             "en": "Small",

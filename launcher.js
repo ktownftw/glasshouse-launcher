@@ -63,8 +63,8 @@
   }
 
   function applySettings() {
-    const size = settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm';
-    ['s', 'm', 'l'].forEach((k) => document.body.classList.toggle('size-' + k, k === size));
+    const size = ['xs', 's', 'l'].indexOf(settings.tileSize) !== -1 ? settings.tileSize : 'm';
+    ['xs', 's', 'm', 'l'].forEach((k) => document.body.classList.toggle('size-' + k, k === size));
     armIdle();
     document.body.classList.toggle('pix', pixOn());
     pixKey = '';

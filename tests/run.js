@@ -322,6 +322,13 @@ async function cards(b) {
   await w.ev(() => __gh.cov(true));
   check('Seidenwellen ohne Fehler, auch beim Verdecken', !w.errors.length, w.errors);
   await w.close();
+  const xs = await launch(b, { store: { tileSize: 'xs' } });
+  check('App-Kacheln „Sehr klein“', await xs.ev(() => document.body.classList.contains('size-xs') && Math.abs(document.querySelector('.row .ic').offsetHeight - innerHeight * 0.10) < 3), await xs.ev(() => document.querySelector('.row .ic').offsetHeight));
+  check('Wetterkarte kompakt, Ort nicht unter dem Symbol', await xs.ev(() => {
+    const w = document.getElementById('weather').getBoundingClientRect(), c = document.getElementById('wcity').getBoundingClientRect(), i = document.getElementById('wicon').getBoundingClientRect();
+    return w.height < innerHeight * 0.13 && w.width < innerHeight * 0.17 && c.right <= i.left + 1;
+  }));
+  await xs.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
   check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
   await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));

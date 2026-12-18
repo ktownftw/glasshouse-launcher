@@ -65,7 +65,7 @@ Akzentfarbe unter Farben, dazu 17 Einstellungen, nach Bildschirmbereich sortiert
 
 - **Oben:** 24-Stunden-Uhr, Wetter, Board aus Home Assistant, Schlagzeilen, Akku der
   Fernbedienung, oben rechts (Pixel-Logo, zuletzt geöffnete App oder nichts).
-- **Reihen:** Größe der App-Kacheln, Ordner „Weitere Apps“ (Standard: hinter den Apps),
+- **Reihen:** Größe der App-Kacheln (sehr klein bis groß), Ordner „Weitere Apps“ (Standard: hinter den Apps),
   Zuhause (unter den Apps, ganz oben, ganz unten, aus), Zuhause nach Tageszeit sortieren,
   Eingänge, Sender (Tuner, IPTV, aus).
 - **Aussehen:** Hintergrundbild, Farbschein, Schneemodus, Nachtmodus (aus, ab 21, 22, 23 Uhr),
