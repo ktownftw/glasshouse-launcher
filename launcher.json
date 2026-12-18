@@ -67,8 +67,8 @@
         {
           "value": "tuner",
           "label": {
-            "en": "TV tuner",
-            "de": "TV-Tuner"
+            "en": "TV channels (tuner)",
+            "de": "TV-Sender (Tuner)"
           }
         },
         {
@@ -79,7 +79,7 @@
           }
         }
       ],
-      "default": "iptv"
+      "default": "tuner"
     },
     {
       "key": "showInputs",
@@ -161,7 +161,7 @@
           }
         }
       ],
-      "default": "row"
+      "default": "end"
     },
     {
       "key": "tileSize",

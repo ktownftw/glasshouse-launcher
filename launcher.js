@@ -23,11 +23,11 @@
     showWeather: true,
     glow: true,
     showRecent: true,
-    channels: 'iptv',
+    channels: 'tuner',
     showInputs: true,
     showHa: true,
     haRow: 'afterApps',
-    moreApps: 'row',
+    moreApps: 'end',
     tileSize: 'm'
   };
   const settings = Object.assign({}, DEFAULTS);
@@ -336,32 +336,6 @@
         esc((l.before || '') + (l.value === undefined ? '' : l.value)) + unit + '</div>' + spark(history[l.label]);
       $('bento').insertBefore(card, $('recent'));
     });
-    infoCount = list.length;
-    showHomeCard();
-  }
-
-  // Ersatzkarte „Zuhause“: füllt die Lücke, solange keine Info-Werte da sind, und
-  // zählt, was in der Zuhause-Reihe gerade an ist. Szenen, Skripte, Kameras und
-  // Knöpfe haben keinen Dauerzustand und zählen nicht mit.
-  let infoCount = 0, homeSig = '';
-  const STATELESS = { scene: 1, script: 1, camera: 1, button: 1 };
-  function showHomeCard() {
-    const card = $('homecard');
-    const list = data.ha.filter((e) => !STATELESS[e.domain] && !e.readOnly && !e.error);
-    if (infoCount || !settings.showHa || data.haStatus !== 'ok' || !list.length) {
-      card.classList.add('hidden');
-      homeSig = '';
-      return;
-    }
-    const on = list.filter((e) => e.active);
-    const sig = on.map((e) => e.id).join();
-    if (sig === homeSig && !card.classList.contains('hidden')) return;
-    homeSig = sig;
-    card.classList.toggle('on', on.length > 0);
-    card.innerHTML = '<div class="k">Zuhause</div>' +
-      '<div class="big">' + (on.length ? on.length + '<small>an</small>' : 'Alles aus') + '</div>' +
-      '<div class="k names">' + (on.length ? esc(on.map((e) => e.name || e.id).join(', ')) : list.length + ' Geräte bereit') + '</div>';
-    card.classList.remove('hidden');
   }
 
   function spark(h) {
@@ -455,13 +429,12 @@
   // haStatus: 'ok' | 'empty' (nicht verbunden oder keine Geräte) | 'error' | 'old' (Glasshouse zu alt)
   function loadHa(cb) {
     data.ha = [];
-    if (!settings.showHa) { showHomeCard(); return cb(); }
-    if (!GH.ha) { data.haStatus = 'old'; showHomeCard(); return cb(); }
+    if (!settings.showHa) return cb();
+    if (!GH.ha) { data.haStatus = 'old'; return cb(); }
     GH.ha.entities((err, list) => {
       data.ha = !err && list ? list : [];
       data.haStatus = err ? 'error' : (data.ha.length ? 'ok' : 'empty');
       data.haError = err ? (err.message || String(err)) : '';
-      showHomeCard();
       cb();
     });
   }

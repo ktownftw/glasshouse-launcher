@@ -8,8 +8,7 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 ## Aufbau
 
 - **Bento-Karten oben:** Uhr, Wetter, bis zu zwei Home-Info-Werte aus Home Assistant
-  (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App. Solange keine
-  Info-Werte eingerichtet sind, zeigt eine Ersatzkarte „Zuhause“, wie viele Geräte an sind
+  (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps und Weitere Apps als große Icons; Zuhause (Home Assistant),

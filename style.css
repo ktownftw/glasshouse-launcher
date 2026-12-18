@@ -74,10 +74,6 @@ html, body {
 .c-info .spark { position: absolute; left: 2.6vh; right: 2.6vh; bottom: 1.8vh; height: 3.6vh; }
 .c-info .spark polyline { fill: none; stroke: rgb(var(--accent-rgb)); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 
-.c-home { width: 26vh; }
-.c-home.on { background: linear-gradient(150deg, rgba(255,184,107,0.26), rgba(255,184,107,0.06)), var(--glass); }
-.c-home .names { position: absolute; left: 2.6vh; right: 2.6vh; bottom: 2.1vh; }
-
 .c-recent {
   flex: 1; min-width: 36vh; display: flex; align-items: center;
   --r: 120, 130, 150;
