@@ -9,6 +9,10 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 
 - **Bento-Karten oben:** Uhr, Wetter, bis zu zwei Home-Info-Werte aus Home Assistant
   (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App.
+- **Pixel-Logo oben rechts:** Das gewählte Element erscheint als LED-Pixelbild, das
+  sich Punkt für Punkt aufbaut: App-Logos ohne Hintergrund (breite Schriftzüge wie
+  „NETFLIX“ in feinerem Raster), Symbole für Eingänge und Zuhause-Geräte, Sendernummern.
+  Ersetzt die Karte „Zuletzt geöffnet“, abschaltbar.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps als große Icons (Apps ohne Icon als farbige Kachel mit Initialen);
@@ -37,7 +41,7 @@ auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
 Akzentfarbe, Hintergrundbild, 24-Stunden-Uhr, Wetter, Farbschein, zuletzt geöffnete App,
 Sender-Reihe (Tuner/IPTV/aus), Eingänge, Home Assistant und Position seiner Reihe,
 Ordner „Weitere Apps“ (Standard: hinter den Apps), Icon-Größe, Einbrennschutz (aus/3/10 Min.),
-Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit.
+Nachtmodus (aus/ab 21, 22, 23 Uhr), Zuhause nach Tageszeit, Pixel-Logo.
 
 TV-Favoriten und die eigene App-Reihenfolge werden am Fernseher festgelegt und im Launcher gespeichert.
 

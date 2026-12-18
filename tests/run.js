@@ -194,10 +194,32 @@ async function perf(b) {
   await p.close();
 }
 
+async function pixel(b) {
+  console.log('Pixel-Logo oben rechts');
+  const p = await launch(b);
+  const lit = () => p.ev(() => {
+    const c = document.getElementById('pix'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  await p.waitForTimeout(600);
+  check('Pixel-Logo sichtbar', await p.ev(() => document.body.classList.contains('pix') && getComputedStyle(document.getElementById('pix')).display === 'block'));
+  check('Logo der App gezeichnet', (await lit()) > 2000, await lit());
+  check('Karte „Zuletzt geöffnet“ weicht dem Logo', await p.ev(() => document.getElementById('recent').classList.contains('hidden')));
+  await p.key('ArrowDown'); await p.waitForTimeout(600);
+  check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+  const q = await launch(b, { store: { pixel: false } });
+  await q.waitForTimeout(600);
+  check('abschaltbar', await q.ev(() => !document.body.classList.contains('pix')));
+  await q.close();
+}
+
 (async () => {
   const b = await chromium.launch();
   try {
-    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight]) await t(b);
+    for (const t of [start, navigation, home, favourites, numbers, reorder, saverNight, pixel]) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
   } finally {
     await b.close();

@@ -31,7 +31,8 @@
     tileSize: 'm',
     saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
-    haSmart: true     // Zuhause-Reihe nach Tageszeit sortieren
+    haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
+    pixel: true       // Pixel-Logo des gewählten Elements oben rechts
   };
   const settings = Object.assign({}, DEFAULTS);
 
@@ -55,6 +56,8 @@
     const size = settings.tileSize === 's' || settings.tileSize === 'l' ? settings.tileSize : 'm';
     ['s', 'm', 'l'].forEach((k) => document.body.classList.toggle('size-' + k, k === size));
     armIdle();
+    document.body.classList.toggle('pix', settings.pixel !== false);
+    pixKey = '';
     if (!settings.showWeather) $('weather').classList.add('hidden');
     if (!settings.glow) setGlow(null);
     clock();
@@ -384,7 +387,7 @@
 
   function showRecent() {
     const card = $('recent');
-    if (!settings.showRecent || !recent) { card.classList.add('hidden'); return; }
+    if (!settings.showRecent || !recent || settings.pixel !== false) { card.classList.add('hidden'); return; }
     const pic = recent.icon ? '<img src="' + esc(recent.icon) + '">' : icon('apps');
     card.innerHTML = '<div class="ri">' + pic + '</div><div class="rt"><div class="k">Zuletzt geöffnet</div>' +
       '<div class="rn">' + esc(recent.title) + '</div><div class="k when">' + ago(recent.t) + '</div></div>';
@@ -417,10 +420,146 @@
     setText('hint', moving ? '◀ ▶ verschieben · OK oder Zurück: fertig' : (h.hint || ''));
     if (h.iconUrl) {
       setGlow(h.colour || null);
-      iconColour(h.iconUrl, (c) => { if (heroKey === item.key) setGlow(c || h.colour || null); });
+      iconColour(h.iconUrl, (c) => { if (heroKey === item.key) { setGlow(c || h.colour || null); showPixel(item); } });
     } else {
       setGlow(h.colour || null);
+      showPixel(item);
     }
+  }
+
+  // ================================================================ Pixel-Logo
+  // Das gewählte Element als LED-Pixelbild: App-Icons werden auf 20×20 Pixel verkleinert,
+  // Symbole (Geräte, Eingänge) und Sendernummern in der Farbe des Scheins gezeichnet.
+  // Bei jedem Wechsel setzen sich die Pixel in zufälliger Reihenfolge zusammen.
+
+  const PIX_N = 28, PIX_CELL = 12, PIX_GAP = 2;
+  let pixKey = '', pixFrame = 0;
+
+  function pixGlyph(name) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.apps) + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // Bei App-Icons: einfarbigen Hintergrund (Farbe der Ecken) erkennen und das Logo
+  // davor auf die ganze Fläche vergrößern. Liefert das Quell-Rechteck und die
+  // Hintergrundfarbe, oder null, wenn das Icon keinen einfarbigen Hintergrund hat.
+  function logoBox(img) {
+    const M = 64, c = document.createElement('canvas');
+    c.width = c.height = M;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, M, M);
+    let px;
+    try { px = g.getImageData(0, 0, M, M).data; } catch (e) { return null; }
+    const at = (x, y) => { const i = (y * M + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; };
+    const corners = [at(8, 8), at(M - 9, 8), at(8, M - 9), at(M - 9, M - 9)];
+    const bg = [0, 1, 2].map((k) => Math.round(corners.reduce((sum, c2) => sum + c2[k], 0) / 4));
+    const near = (c2) => Math.abs(c2[0] - bg[0]) + Math.abs(c2[1] - bg[1]) + Math.abs(c2[2] - bg[2]) < 70;
+    if (!corners.every(near) || corners.some((c2) => c2[3] < 200)) return null;
+    let x0 = M, y0 = M, x1 = -1, y1 = -1, n = 0;
+    for (let y = 0; y < M; y++) {
+      for (let x = 0; x < M; x++) {
+        const c2 = at(x, y);
+        if (c2[3] < 110 || near(c2)) continue;
+        n++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (n < 12) return null;
+    // Rechteck um das Logo, mit etwas Rand
+    const w = x1 - x0 + 1 + 4, h = y1 - y0 + 1 + 4;
+    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, k = img.naturalWidth / M || img.width / M;
+    return { cx: cx * k, cy: cy * k, w: w * k, h: h * k, bg: bg };
+  }
+
+  // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
+  function pixSample(h, cb, N) {
+    N = N || PIX_N;
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    const read = (kind, bg) => {
+      let px;
+      try { px = g.getImageData(0, 0, N, N).data; } catch (e) { return cb(null); }
+      const tint = lighter(glowRgb);
+      const out = [];
+      const r0 = N * 0.24; // abgerundete Ecken wie bei den Icons
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          const i = (y * N + x) * 4;
+          if (px[i + 3] < 110) continue;
+          if (bg && Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 90) continue;
+          if (kind === 'tile') {
+            const cx = x + 0.5, cy = y + 0.5;
+            const dx = Math.max(r0 - cx, 0, cx - (N - r0)), dy = Math.max(r0 - cy, 0, cy - (N - r0));
+            if (dx * dx + dy * dy > r0 * r0) continue;
+          }
+          let col = kind === 'glyph' ? tint : [px[i], px[i + 1], px[i + 2]];
+          if (kind === 'logo' && col[0] + col[1] + col[2] < 150) col = tint; // dunkles Logo sichtbar machen
+          out.push([x, y, col[0], col[1], col[2]]);
+        }
+      }
+      out.n = N;
+      cb(out);
+    };
+    if (h.pixText) {
+      g.fillStyle = 'rgb(' + (h.pixBg || glowRgb).join(',') + ')';
+      g.fillRect(0, 0, N, N);
+      g.fillStyle = '#fff';
+      g.font = '700 ' + (h.pixText.length > 2 ? 10 : 14) + 'px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(h.pixText, N / 2, N / 2 + 1);
+      return read('tile');
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (!h.iconUrl) { g.drawImage(img, 2, 2, N - 4, N - 4); return read('glyph'); }
+      const box = logoBox(img);
+      if (!box) { g.drawImage(img, 0, 0, N, N); return read('tile'); }
+      // Breite Schriftzüge (z. B. NETFLIX) brauchen ein feineres Raster.
+      const wide = box.w / box.h;
+      if (N === PIX_N && wide > 1.6) return pixSample(h, cb, wide > 3 ? 56 : 42);
+      const side = Math.max(box.w, box.h);
+      g.drawImage(img, box.cx - side / 2, box.cy - side / 2, side, side, 0, 0, N, N);
+      read('logo', box.bg);
+    };
+    img.onerror = () => cb(null);
+    img.src = h.iconUrl || pixGlyph(h.pix || 'apps');
+  }
+
+  function showPixel(item) {
+    if (settings.pixel === false || !item) return;
+    const key = item.key + '|' + glowRgb.join(',');
+    if (key === pixKey) return;
+    pixKey = key;
+    pixSample(item.hero, (cells) => {
+      if (pixKey !== key) return;
+      const cv = $('pix');
+      const g = cv.getContext('2d');
+      cancelAnimationFrame(pixFrame);
+      if (!cells || !cells.length) { g.clearRect(0, 0, cv.width, cv.height); return; }
+      for (let i = cells.length - 1; i > 0; i--) { // zufällige Reihenfolge
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
+      }
+      const pitch = cv.width / (cells.n || PIX_N), s = pitch * (PIX_CELL - PIX_GAP) / PIX_CELL;
+      const shine = Math.max(1, pitch / 4), t0 = performance.now(), dur = 420;
+      let drawn = 0;
+      g.clearRect(0, 0, cv.width, cv.height);
+      const step = (now) => {
+        const upto = Math.min(cells.length, Math.ceil(cells.length * (now - t0) / dur));
+        for (; drawn < upto; drawn++) {
+          const c = cells[drawn], x = c[0] * pitch, y = c[1] * pitch;
+          g.fillStyle = 'rgb(' + c[2] + ',' + c[3] + ',' + c[4] + ')';
+          g.fillRect(x, y, s, s);
+          g.fillStyle = 'rgba(255,255,255,0.13)'; // LED-Glanz
+          g.fillRect(x, y, s, shine);
+        }
+        if (drawn < cells.length) pixFrame = requestAnimationFrame(step);
+      };
+      pixFrame = requestAnimationFrame(step);
+    });
   }
 
   // ================================================================ Daten
@@ -504,7 +643,10 @@
         title: a.title,
         sub: isPage ? 'Öffnet im gewählten Browser' : '',
         iconUrl: a.icon || null,
-        colour: a.icon ? null : tint
+        colour: a.icon ? null : tint,
+        pix: isPage ? 'web' : null,
+        pixText: a.icon || isPage ? null : initials(a.title),
+        pixBg: tint
       },
       open: () => { remember(a); GH.open('app', a.id, done); },
       hold: () => startMove(item)
@@ -512,7 +654,7 @@
     if (a.icon) {
       const img = document.createElement('img');
       img.src = a.icon;
-      img.onerror = () => { el.innerHTML = fallback; item.hero.colour = tint; item.hero.iconUrl = null; };
+      img.onerror = () => { el.innerHTML = fallback; item.hero.colour = tint; item.hero.iconUrl = null; item.hero.pixText = isPage ? null : initials(a.title); };
       el.appendChild(img);
     } else {
       el.innerHTML = fallback;
@@ -526,7 +668,7 @@
     el.innerHTML = '<div class="fb">' + icon('home') + '</div>';
     return {
       key: 'lghome', el: el,
-      hero: { eyebrow: 'System', title: 'LG Home', sub: 'Öffnet den Startbildschirm von LG · auch mit der roten Taste', colour: [190, 30, 75] },
+      hero: { eyebrow: 'System', title: 'LG Home', sub: 'Öffnet den Startbildschirm von LG · auch mit der roten Taste', colour: [190, 30, 75], pix: 'home' },
       open: () => GH.lgHome(done)
     };
   }
@@ -548,6 +690,7 @@
       el: pill(i.unused ? 'dim' : '', icon(ic), i.title, hdmi ? 'HDMI ' + i.port : ''),
       hero: {
         eyebrow: 'Eingang' + (hdmi ? ' · HDMI ' + i.port : i.tuner ? ' · TV-Empfang' : ''),
+        pix: ic,
         title: i.title,
         sub: i.unused ? 'Hier ist gerade nichts angeschlossen' : 'OK schaltet auf diesen Eingang'
       },
@@ -568,6 +711,8 @@
       el: pill(cls, dot, c.title, state),
       hero: {
         eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (fav ? ' · Favorit' : '') + (c.group ? ' · ' + c.group : ''),
+        pixText: c.logo ? null : String(c.number).slice(0, 3),
+        pixBg: [40, 70, 140],
         title: c.title,
         sub: tuner ? base + ' · ' + holdText : base,
         hint: tuner ? 'OK lang: Favorit' : '',
@@ -600,6 +745,7 @@
       el: pill('', icon(toAll ? 'list' : 'star'), toAll ? 'Alle Sender' : 'Nur Favoriten', String(n)),
       hero: {
         eyebrow: 'Sender · TV',
+        pix: toAll ? 'list' : 'star',
         title: toAll ? 'Alle Sender' : 'Nur Favoriten',
         sub: toAll ? 'Zeigt alle ' + n + ' Sender. Dort mit langem OK Favoriten markieren.'
           : 'Zeigt wieder nur deine ' + n + ' Favoriten.',
@@ -668,6 +814,7 @@
       el: el,
       hero: {
         eyebrow: 'Zuhause · ' + (HA_KIND[e.domain] || 'Gerät'),
+        pix: HA_ICON[e.domain] || 'home',
         title: e.name || e.id,
         sub: [state, verb, e.adjustable && !e.readOnly ? 'CH +/− stellt ein' : ''].filter(Boolean).join(' · '),
         colour: e.active ? (isLight ? e.rgb : [255, 184, 107]) : [110, 130, 165],
@@ -696,7 +843,7 @@
     return {
       key: 'ha:setup',
       el: pill('', icon('home'), 'Home Assistant einrichten', info[0]),
-      hero: { eyebrow: 'Zuhause', title: info[0], sub: info[1] + (data.haError ? ' (' + data.haError + ')' : ''), hint: 'OK prüft erneut' },
+      hero: { pix: 'home', eyebrow: 'Zuhause', title: info[0], sub: info[1] + (data.haError ? ' (' + data.haError + ')' : ''), hint: 'OK prüft erneut' },
       open: () => { toast('Wird erneut geprüft…'); refreshHa(); }
     };
   }

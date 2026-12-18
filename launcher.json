@@ -286,6 +286,19 @@
         "de": "Rückt passende Szenen nach vorn: abends TV und Film, nachts Nacht, morgens Morgen (erkannt am Namen)."
       },
       "default": true
+    },
+    {
+      "key": "pixel",
+      "type": "toggle",
+      "label": {
+        "en": "Pixel logo",
+        "de": "Pixel-Logo"
+      },
+      "help": {
+        "en": "Shows the selected item as pixel art in the top right. Replaces the 'Recently opened' card.",
+        "de": "Zeigt das gewählte Element oben rechts als Pixelbild. Ersetzt die Karte „Zuletzt geöffnet“."
+      },
+      "default": true
     }
   ]
 }

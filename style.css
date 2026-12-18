@@ -203,3 +203,10 @@ body.idle #saver { opacity: 0.45; }
 body.idle .glow.show { opacity: 0.3; }
 
 body.idle.night #saver { opacity: 0.3; }
+
+/* ---------- Pixel-Logo oben rechts ---------- */
+#pix { position: absolute; right: var(--side); top: 5vh; width: 32vh; height: 32vh; display: none; transition: opacity 800ms ease; }
+body.pix #pix { display: block; }
+body.pix #bento { right: calc(var(--side) + 36vh); }
+body.pix #hero { right: calc(var(--side) + 36vh); }
+body.idle #pix { opacity: 0; }
