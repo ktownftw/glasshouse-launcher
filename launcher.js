@@ -216,46 +216,90 @@
   }
 
   // Zwei Ebenen, die überblenden: Verläufe lassen sich nicht animieren, Deckkraft schon.
-  let glowOn = 'A', glowKey = '';
+  // Farbschein. Zwei kleine Canvas werden abwechselnd bemalt und überblendet; der
+  // Grafikchip streckt sie auf Bildschirmgröße. Die Farbe geht nur an die zwei
+  // Stellen, die sie brauchen (Eyebrow und Icon im Fokus), nicht an <html> –
+  // sonst müsste der Browser bei jedem Fokuswechsel alle Elemente neu berechnen.
+  let glowOn = 'A', glowKey = '', glowRgb = ACCENT;
+
+  function paintGlow(cv, rgb) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    // wie radial-gradient(<rx> <ry> at <x> <y>, rgba(c, a), transparent 70%)
+    [[0.10, 0.40, 0.55, 0.50, 0.26], [0.82, 0.30, 0.70, 0.62, 0.50]].forEach((s) => {
+      const cx = s[0] * W, cy = s[1] * H, rx = s[2] * W, ry = s[3] * H;
+      g.save();
+      g.translate(cx, cy);
+      g.scale(rx, ry);
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      const c = rgb.join(',');
+      grad.addColorStop(0, 'rgba(' + c + ',' + s[4] + ')');
+      grad.addColorStop(0.35, 'rgba(' + c + ',' + (s[4] * 0.55).toFixed(3) + ')');
+      grad.addColorStop(0.7, 'rgba(' + c + ',0)');
+      g.fillStyle = grad;
+      g.fillRect(-cx / rx, -cy / ry, W / rx, H / ry);
+      g.restore();
+    });
+  }
+
+  const lighter = (rgb) => rgb.map((v) => Math.min(255, Math.round(v + (255 - v) * 0.35)));
+
+  function applyGlowColour() {
+    $('eyebrow').style.color = 'rgb(' + lighter(glowRgb).join(',') + ')';
+    const it = current();
+    if (it && it.el.className.indexOf('ic') === 0) it.el.style.setProperty('--fg', glowRgb.join(','));
+  }
+
   function setGlow(rgb) {
     const use = settings.glow && rgb ? rgb : ACCENT;
     const key = use.join(',');
-    document.documentElement.style.setProperty('--glow-rgb', key);
     if (!settings.glow) {
       $('glowA').classList.remove('show');
       $('glowB').classList.remove('show');
       glowKey = '';
+      glowRgb = ACCENT;
+      applyGlowColour();
       return;
     }
+    glowRgb = use;
+    applyGlowColour();
     if (key === glowKey) return;
     glowKey = key;
     const next = glowOn === 'A' ? 'B' : 'A';
-    $('glow' + next).style.setProperty('--g', key);
+    paintGlow($('glow' + next), use);
     $('glow' + next).classList.add('show');
     $('glow' + glowOn).classList.remove('show');
     glowOn = next;
   }
 
-  // ================================================================ Bento-Karten
-
   const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const pad = (n) => ('0' + n).slice(-2);
 
+  // Text nur setzen, wenn er sich ändert: jedes Setzen kostet sonst ein Layout.
+  function setText(id, text) {
+    const el = $(id);
+    if (el.textContent !== text) el.textContent = text;
+  }
+
   function clock() {
     const d = new Date();
     const h = d.getHours();
-    $('clock').textContent = settings.clock24
+    setText('clock', settings.clock24
       ? h + ':' + pad(d.getMinutes())
-      : ((h % 12) || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' AM' : ' PM');
-    $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
+      : ((h % 12) || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' AM' : ' PM'));
+    setText('date', DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()]);
     const when = document.querySelector('#recent .when');
-    if (when && recent) when.textContent = ago(recent.t);
+    if (when && recent && when.textContent !== ago(recent.t)) when.textContent = ago(recent.t);
   }
 
+  let weatherSig = '';
   function showWeather(w) {
     const box = $('weather');
-    if (!settings.showWeather || !w || typeof w.temp !== 'number') { box.classList.add('hidden'); return; }
+    if (!settings.showWeather || !w || typeof w.temp !== 'number') { box.classList.add('hidden'); weatherSig = ''; return; }
+    const sig = [w.condition, Math.round(w.temp), w.city].join('|');
+    if (sig === weatherSig) return;
+    weatherSig = sig;
     const entry = WEATHER[w.condition] || [W_CLOUD, ''];
     $('wicon').innerHTML = '<svg class="ico" viewBox="0 0 24 24">' + entry[0] + '</svg>';
     $('wtemp').textContent = Math.round(w.temp) + '°';
@@ -330,15 +374,20 @@
     if (item.key !== heroKey) {
       heroKey = item.key;
       const box = $('hero');
-      box.classList.remove('swap');
-      void box.offsetWidth; // Animation neu starten
-      box.classList.add('swap');
+      if (box.animate) {
+        box.animate([{ opacity: 0, transform: 'translateY(1.2vh)' }, { opacity: 1, transform: 'none' }],
+          { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      } else {
+        box.classList.remove('swap');
+        void box.offsetWidth;
+        box.classList.add('swap');
+      }
     }
-    $('eyebrow').textContent = h.eyebrow || '';
-    $('title').textContent = h.title || '';
+    setText('eyebrow', (typeof h.eyebrow === 'function' ? h.eyebrow() : h.eyebrow) || '');
+    setText('title', h.title || '');
     $('title').classList.toggle('long', String(h.title || '').length > 16);
-    $('sub').textContent = h.sub || '';
-    $('hint').textContent = h.hint || '◀ ▶ wählen · OK öffnen';
+    setText('sub', h.sub || '');
+    setText('hint', h.hint || '◀ ▶ wählen · OK öffnen');
     if (h.iconUrl) {
       setGlow(h.colour || null);
       iconColour(h.iconUrl, (c) => { if (heroKey === item.key) setGlow(c || h.colour || null); });
@@ -390,8 +439,16 @@
     });
   }
 
-  function loadAll() {
-    loadCatalogue(() => loadChannels(() => loadHa(build)));
+  // Alles laden; neu gebaut wird nur, wenn sich Daten oder Einstellungen geändert haben
+  // (z. B. bei jeder Rückkehr zum Startbildschirm sonst unnötig).
+  let builtSig = '';
+  function loadAll(force) {
+    loadCatalogue(() => loadChannels(() => loadHa(() => {
+      const sig = JSON.stringify([settings, data]);
+      if (force !== true && sig === builtSig && rows.length) return;
+      builtSig = sig;
+      build();
+    })));
   }
 
   // ================================================================ Elemente
@@ -412,12 +469,12 @@
     } else {
       el.innerHTML = fallback;
     }
-    const isRecent = recent && recent.id === a.id;
     return {
       key: 'app:' + a.id,
       el: el,
       hero: {
-        eyebrow: isRecent ? 'Zuletzt geöffnet · ' + ago(recent.t) : rowName,
+        // erst beim Anzeigen ausgewertet, damit „vor X“ ohne Neuaufbau aktuell bleibt
+        eyebrow: () => (recent && recent.id === a.id ? 'Zuletzt geöffnet · ' + ago(recent.t) : rowName),
         title: a.title,
         sub: isPage ? 'Webseite · öffnet im gewählten Browser' : 'OK startet die App',
         iconUrl: a.icon
@@ -579,6 +636,7 @@
     else order = [apps, ha].concat(rest);
 
     rows = order.filter(Boolean);
+    focusedEl = activeRowEl = null;
     const box = $('rows');
     box.innerHTML = '';
     rows.forEach((r) => box.appendChild(r.el));
@@ -599,33 +657,43 @@
   }
 
   // Nur die Zuhause-Reihe neu aufbauen (Zustände ändern sich oft).
+  const haSig = () => data.haStatus + JSON.stringify(data.ha);
+
   function refreshHa() {
     if (!settings.showHa || !GH.ha || covered) return;
+    const before = haSig();
     loadHa(() => {
       const idx = rows.findIndex((r) => r.id === 'ha');
       if (idx === -1) return build();
+      if (haSig() === before) return; // nichts geändert – DOM in Ruhe lassen
       const row = rows[idx];
       const fresh = haRow();
       row.el.parentNode.replaceChild(fresh.el, row.el);
       rows[idx] = fresh;
       fresh.col = Math.min(row.col, fresh.items.length - 1);
       fresh.track.style.transform = row.track.style.transform;
-      if (rowIdx === idx) heroKey = ''; // Bühne mit neuem Zustand zeigen, ohne Animation zu verschlucken
-      focus(rowIdx, rows[rowIdx].col, true);
+      if (focusedEl === row.items[row.col].el) focusedEl = null;
+      if (activeRowEl === row.el) activeRowEl = null;
+      focus(rowIdx, rows[rowIdx].col, true); // gleicher Schlüssel → Bühne aktualisiert ohne Animation
     });
   }
 
   // ================================================================ Fokus & Bewegung
 
+  let focusedEl = null, activeRowEl = null;
   function focus(r, c, scroll) {
     if (!rows.length) return;
     r = Math.max(0, Math.min(rows.length - 1, r));
     const row = rows[r];
     c = Math.max(0, Math.min(row.items.length - 1, c));
-    rows.forEach((x, i) => {
-      x.el.classList.toggle('active', i === r);
-      x.items.forEach((it, j) => it.el.classList.toggle('focus', i === r && j === c));
-    });
+    const el = row.items[c].el;
+    if (scroll === false && el === focusedEl) return; // Maus über demselben Eintrag
+    if (focusedEl && focusedEl !== el) focusedEl.classList.remove('focus');
+    if (activeRowEl && activeRowEl !== row.el) activeRowEl.classList.remove('active');
+    el.classList.add('focus');
+    row.el.classList.add('active');
+    focusedEl = el;
+    activeRowEl = row.el;
     rowIdx = r;
     row.col = c;
     showHero(row.items[c]);
@@ -691,7 +759,7 @@
       case 403: GH.lgHome(done); break;                    // Rot
       case 404: if (GH.ha && GH.ha.openBar) GH.ha.openBar(done); break; // Grün
       case 405: if (GH.iptv && GH.iptv.guide) GH.iptv.guide(done); break; // Gelb
-      case 406: toast('Wird neu geladen…'); loadSettings(loadAll); break; // Blau
+      case 406: toast('Wird neu geladen…'); loadSettings(() => loadAll(true)); break; // Blau
       default: return;
     }
     e.preventDefault();
