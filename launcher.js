@@ -2021,6 +2021,7 @@
   }
 
   GH.onHome(() => {
+    endLaunch(true); // Am Fernseher oft das einzige Zeichen, dass die App vorne war
     goalX = null;
     if (chAll) { chAll = false; rebuildChannels(null); }
     rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
@@ -2052,6 +2053,7 @@
     // Alle 5 Sekunden: Wetter und Info-Karten; Home Assistant alle 15 Sekunden.
     GH.onBeat((view) => {
       if (view && !!view.screenOff !== screenOff) { screenOff = !!view.screenOff; snowCheck(); }
+      if (view && view.covered) endLaunch(true);
       if (!view || view.covered || view.screenOff) return;
       lastBeat = view;
       showWeather(view.weather);

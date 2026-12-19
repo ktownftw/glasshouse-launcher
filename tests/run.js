@@ -278,6 +278,15 @@ async function launching(b) {
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
 
+  // Am Fernseher meldet weder die Seite noch Glasshouse das Verdecken zuverlässig;
+  // die Home-Taste ist dann das einzige Signal.
+  p = await launch(b, { luna: 'ok' });
+  await p.key('Enter'); await p.settle();
+  await p.ev(() => __gh.home());
+  check('Home-Taste beendet das Startbild sofort', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
   p = await launch(b, { luna: 'deny' });
   await p.key('Enter'); await p.clock.runFor(200); await p.waitForTimeout(50);
   check('abgelehnt: gewohnter Weg über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') !== -1));
