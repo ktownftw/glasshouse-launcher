@@ -310,6 +310,8 @@ body.launching #ripples { display: block; }
 #ripples i:nth-child(3) { animation-delay: 1.6s; }
 @keyframes ripple { 0% { transform: scale(0.45); opacity: 0.9; } 100% { transform: scale(1.9); opacity: 0; } }
 body.launching #bento, body.launching #hero, body.launching #viewport, body.launching #hint { opacity: 0.08; }
+/* Ende des Startbilds, während die App vorne ist: ohne Übergänge */
+body.instant #pixbox, body.instant #bento, body.instant #hero, body.instant #viewport, body.instant #hint, body.instant #launchmsg { transition: none !important; }
 @keyframes pix-pulse { from { opacity: 1; } to { opacity: 0.6; } }
 
 /* ---------- Seidenwellen (Shader aus Silk, MIT) ---------- */

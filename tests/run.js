@@ -262,6 +262,19 @@ async function launching(b) {
   check('kein doppelter Start über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') === -1));
   await p.ev(() => __gh.cov(true));
   check('Startbild endet, sobald die App vorne ist', await p.ev(() => !document.body.classList.contains('launching')));
+  // Übergänge, die beim Zurückkehren mit Home noch liefen, zeigten das Startbild ein zweites Mal.
+  const backAnims = () => p.ev(() => document.getAnimations().filter((x) => x instanceof CSSTransition && ['pixbox', 'hero', 'bento', 'viewport', 'launchmsg', 'hint'].indexOf(x.effect.target.id) !== -1).length);
+  check('Startbild endet ohne Rückblende (verdeckt)', (await backAnims()) === 0, await backAnims());
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  p = await launch(b, { luna: 'ok' });
+  await p.key('Enter'); await p.settle();
+  const setHidden = (h) => p.ev((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await setHidden(true);
+  check('Startbild endet, sobald die App den Launcher verdeckt', await p.ev(() => !document.body.classList.contains('launching')));
+  await setHidden(false); await p.waitForTimeout(100);
+  check('zurück mit Home: Startbild erscheint nicht wieder', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
 
