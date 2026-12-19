@@ -580,7 +580,7 @@
   function pixSweepSoon(ms) {
     clearTimeout(sweepTimer);
     sweepTimer = setTimeout(() => {
-      const sh = $('pixshine');
+      const sh = $('shinewin');
       if (!covered && !document.hidden && !document.body.classList.contains('idle') && !document.body.classList.contains('lowpower') && performance.now() - pixLastAt > 1000) {
         shineCopy();
         sh.classList.remove('sweep');
@@ -791,7 +791,7 @@
       const pitch = Math.max(4, Math.round(res / N)), size = N * pitch;
       const sh = $('pixshine'), gs = sh.getContext('2d');
       if (cv.width !== size) { cv.width = size; cv.height = size; sh.width = size; sh.height = size; }
-      sh.classList.remove('sweep');
+      $('shinewin').classList.remove('sweep');
       shineDirty = false;
       gs.clearRect(0, 0, size, size);
       const s = pitch - Math.max(1, Math.round(pitch * PIX_GAP / PIX_CELL));
