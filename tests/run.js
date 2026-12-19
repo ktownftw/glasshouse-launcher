@@ -487,7 +487,7 @@ async function screensaver(b) {
   const bare = qml.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   check('QML: QtQuick 2.4, Klammern ausgeglichen', /^import QtQuick 2\.4$/m.test(qml) && (bare.match(/{/g) || []).length === (bare.match(/}/g) || []).length);
   check('ZIP-Größe: unter 200 Dateien und 5 MB', fsys.readdirSync(dir).length < 200 && fsys.readdirSync(dir).reduce((n, f) => n + fsys.statSync(path.join(dir, f)).size, 0) < 5e6);
-  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\n/)[1];
+  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\r?\n/)[1];
   const p = await b.newPage();
   const res = await p.evaluate((src) => {
     const gl = document.createElement('canvas').getContext('webgl');
