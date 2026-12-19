@@ -237,6 +237,10 @@ async function pixel(b) {
   check('Pixel-Logo sichtbar', await p.ev(() => document.body.classList.contains('pix') && getComputedStyle(document.getElementById('pix')).display === 'block'));
   check('Logo der App gezeichnet', (await lit()) > 2000, await lit());
   check('Karte „Zuletzt geöffnet“ weicht dem Logo', await p.ev(() => document.getElementById('recent').classList.contains('hidden')));
+  await p.waitForTimeout(400);
+  const fld = await p.ev(() => window.__launcherTest.field());
+  check('Punktfeld nach Dots: Logo und Glimmen ringsum leuchten', fld.on && fld.lit > 20000 && fld.G > 40, fld);
+  check('Punktfeld ersetzt das gezeichnete Logo', await p.ev(() => document.body.classList.contains('pixfield') && getComputedStyle(document.getElementById('pix')).visibility === 'hidden'));
   await p.key('ArrowDown'); await p.waitForTimeout(600);
   check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
   const subs = [];
@@ -384,25 +388,30 @@ async function cards(b) {
     return n;
   });
   check('Pixel-Form: Punkte (runde Kanten) bzw. Quadrate', round > shapes * 3, { punkte: round, quadrate: shapes });
-  await dt.clock.runFor(2000); await dt.waitForTimeout(200);
-  check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await dt.ev(() => {
+  check('keine Fehler', !dt.errors.length, dt.errors);
+  await dt.close();
+  // Der gezeichnete Lichtstreif läuft nur ohne Punktfeld (Form „Quadrate“).
+  const sw = await launch(b, { store: { pixShape: 'squares' } });
+  await sw.clock.runFor(1500); await sw.waitForTimeout(300);
+  await sw.clock.runFor(2000); await sw.waitForTimeout(200);
+  check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await sw.ev(() => {
     const sh = document.getElementById('pixshine'), d = sh.getContext('2d').getImageData(0, 0, sh.width, sh.height).data;
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
     return n > 500 && document.getElementById('shinewin').classList.contains('sweep');
   }));
   // Der Streif muss auf dem Grafikchip laufen: Während er läuft, rechnet der Hauptthread keine Stile neu.
   // (Als Masken-Animation kostete er sonst jedes Bild Stil + Zeichnen, mit Schnee doppelt.)
-  const cdp = await dt.context().newCDPSession(dt);
+  const cdp = await sw.context().newCDPSession(sw);
   await cdp.send('Performance.enable');
   const recalcs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'RecalcStyleCount').value;
-  await dt.ev(() => { const s = document.querySelector('#pixbox .sweep'); s.classList.remove('sweep'); void s.offsetWidth; s.classList.add('sweep'); });
-  await dt.waitForTimeout(100);
+  await sw.ev(() => { const s = document.querySelector('#pixbox .sweep'); s.classList.remove('sweep'); void s.offsetWidth; s.classList.add('sweep'); });
+  await sw.waitForTimeout(100);
   const r0 = await recalcs();
-  await dt.waitForTimeout(800);
+  await sw.waitForTimeout(800);
   const sweepRecalcs = (await recalcs()) - r0;
-  check('Lichtstreif läuft ohne Stil-Neuberechnung (Grafikchip)', sweepRecalcs <= 3, { neuberechnungen: sweepRecalcs, schnee: await dt.ev(() => document.body.classList.contains('snow')) });
-  check('keine Fehler', !dt.errors.length, dt.errors);
-  await dt.close();
+  check('Lichtstreif läuft ohne Stil-Neuberechnung (Grafikchip)', sweepRecalcs <= 3, { neuberechnungen: sweepRecalcs, schnee: await sw.ev(() => document.body.classList.contains('snow')) });
+  check('keine Fehler', !sw.errors.length, sw.errors);
+  await sw.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
   check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
   await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));
@@ -439,10 +448,37 @@ async function cards(b) {
   await z.close();
 }
 
+// Bildschirmschoner „Lichtspiel Seide“: dieselben Regeln, die Glasshouse beim Einlesen prüft
+// (scripts/check-screensavers.py, SCREENSAVER-DESIGN.md), dazu den Shader mit WebGL übersetzen.
+async function screensaver(b) {
+  console.log('Bildschirmschoner Lichtspiel Seide');
+  const fsys = require('fs'), dir = path.join(__dirname, '..', 'screensaver', 'lichtspiel-seide');
+  const name = path.basename(dir), m = JSON.parse(fsys.readFileSync(path.join(dir, 'saver.json'), 'utf8'));
+  const qml = fsys.readFileSync(path.join(dir, 'main.qml'), 'utf8');
+  check('Ordnername nach Glasshouse-Regeln', /^[a-z0-9][a-z0-9-]{0,31}$/.test(name));
+  check('saver.json: Format 1, Version, Name und Beschreibung auf Englisch, kein id', m.manifest === 1 && typeof m.version === 'string' && m.name.en && m.description.en && !('id' in m));
+  const known = { level: '__TVWEB_LEVEL__', choice: '__TVWEB_CHOICE__' };
+  check('nur bekannte uses, jeder Platzhalter angemeldet', m.uses.every((u) => known[u]) && (qml.match(/__TVWEB_[A-Z0-9_]+__/g) || []).every((ph) => m.uses.some((u) => known[u] === ph)));
+  check('Farbwahl: Standard vorhanden, Werte nur aus erlaubten Zeichen', m.choices.options.some((o) => o.id === m.choices.default) && m.choices.options.every((o) => /^[A-Za-z0-9.=&_-]+$/.test(o.value)));
+  const bare = qml.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  check('QML: QtQuick 2.4, Klammern ausgeglichen', /^import QtQuick 2\.4$/m.test(qml) && (bare.match(/{/g) || []).length === (bare.match(/}/g) || []).length);
+  check('ZIP-Größe: unter 200 Dateien und 5 MB', fsys.readdirSync(dir).length < 200 && fsys.readdirSync(dir).reduce((n, f) => n + fsys.statSync(path.join(dir, f)).size, 0) < 5e6);
+  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\n/)[1];
+  const p = await b.newPage();
+  const res = await p.evaluate((src) => {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const sh = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? 'ok' : gl.getShaderInfoLog(sh);
+  }, fsrc);
+  check('Seiden-Shader lässt sich übersetzen (OpenGL ES 2)', res === 'ok', res);
+  await p.close();
+}
+
 (async () => {
   const b = await chromium.launch();
   try {
-    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards];
+    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
     const only = process.env.ONLY;
     for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);

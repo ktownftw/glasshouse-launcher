@@ -252,7 +252,7 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
-  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]) }; // nur für die Tests
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe() }; // nur für die Tests
   const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
@@ -579,7 +579,7 @@
     clearTimeout(sweepTimer);
     sweepTimer = setTimeout(() => {
       const sh = $('shinewin');
-      if (!covered && !document.hidden && !document.body.classList.contains('idle') && !document.body.classList.contains('lowpower') && performance.now() - pixLastAt > 1000) {
+      if (!covered && !document.hidden && !document.body.classList.contains('idle') && !document.body.classList.contains('lowpower') && !document.body.classList.contains('pixfield') && performance.now() - pixLastAt > 1000) {
         shineCopy();
         sh.classList.remove('sweep');
         void sh.offsetWidth; // Animation neu starten
@@ -835,7 +835,7 @@
       const cv = $('pix');
       const g = cv.getContext('2d');
       cancelAnimationFrame(pixFrame);
-      if (!cells || !cells.length) { g.clearRect(0, 0, cv.width, cv.height); return; }
+      if (!cells || !cells.length) { g.clearRect(0, 0, cv.width, cv.height); fieldShow(null, cv.width / 15 | 0 || PIX_N, 15, false); return; }
       const dots = settings.pixShape !== 'squares';
       if (!dots) cells = cells.filter((q) => q[5] === undefined || q[5] >= 0.4);
       // Aufbau als Welle (nach Dots): von der Seite her, aus der der Fokus kam.
@@ -856,6 +856,7 @@
       // Beim schnellen Blättern sofort ganz zeichnen statt die Animation neu zu starten.
       const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 480;
       pixLastAt = t0;
+      if (dots) fieldShow(cells, N, pitch, !dur);
       const shine = Math.max(1, Math.round(pitch / 4));
       let drawn = 0;
       g.clearRect(0, 0, cv.width, cv.height);
@@ -914,6 +915,168 @@
     if (pixOrder.push(key) > 80) delete pixCache[pixOrder.shift()];
     pixCache[key] = cells;
   }
+  // ================================================================ Punktfeld (nach Dots)
+  // Shader und Ablauf stammen aus Dots (github.com/alharethh/glasshouse-dots, MIT-Lizenz,
+  // Copyright (c) 2026 alharethh), zugeschnitten auf das Logo-Feld oben rechts: Das Logo ist
+  // eine Stelle in einem Feld aus Punkten, das ringsum schwach in der App-Farbe glimmt und in
+  // langsamen Wellen schwillt. Ein Wechsel zeichnet die Punkte mit einer Welle um, das Logo
+  // atmet, ab und zu gleitet Licht darüber, das Feld wiegt sich leicht. Alles auf dem
+  // Grafikchip. Ohne WebGL oder mit „Quadrate“ bleibt das gezeichnete Logo.
+  const FIELD_VS = 'precision highp float;attribute vec2 g;uniform sampler2D A,B;uniform float G,t,w,load,px;uniform vec2 o;uniform vec3 C0,C1,D0,D1;varying vec3 c;varying float r,s;\n' +
+    'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n' +
+    'float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(h(i),h(i+vec2(1.,0.)),u.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),u.x),u.y);}\n' +
+    'void main(){float R=G*10.;vec2 p=(g+.5)*10.,mid=vec2(R*.5),uv=(g+.5)/G;\n' +
+    // die Welle des letzten Wechsels: von o aus über das Feld, dahinter das neue Logo
+    '  vec2 q=p-o*R;float d0=length(q),x=R*1.7*(1.-exp(-w*1.55))-d0,m=smoothstep(-30.,150.,x+60.*(h(g)-.5));\n' +
+    '  vec4 L=mix(texture2D(A,uv),texture2D(B,uv),m);vec3 a=mix(C0,C1,m),b=mix(D0,D1,m);\n' +
+    '  float bump=exp(-x*x/9000.)*exp(-w*2.1);vec2 mv=q/(d0+1.)*bump;\n' +
+    // die Ruhe: langsame Schwellen aus der Mitte; beim Öffnen schnellere Ringe
+    '  float d=length(p-mid)/R,sw=.5+.5*sin(d*mix(16.,40.,load)-t*mix(1.1,3.4,load)+mix(1.5,.45,load)*sin(p.x*.0041+p.y*.0027+t*.3)*sin(p.y*.0052-p.x*.0019-t*.21));\n' +
+    '  float f=sw*sw*exp(-d*mix(2.4,3.2,load));\n' +
+    '  vec2 z=mat2(.8,.6,-.6,.8)*p*.0068+vec2(t*.06,-t*.045);float drift=.64*n(z)+.36*n(z.yx*2.3-t*.05);\n' +
+    // zum Rand hin verlischt das Feld, damit es in die Seide übergeht
+    '  float e=1.-smoothstep(.32,.5,d);\n' +
+    '  vec3 tint=mix(a,b,smoothstep(.0,.45,d));float br=(.16+.1*drift+.95*f)*e;r=.85+2.5*f*e;\n' +
+    // das Logo atmet, und ab und zu gleitet das Licht darüber
+    '  float bl=.84+.16*sin(t*.75+p.x*.011-p.y*.008+1.5*sin(p.y*.006+t*.4)),sh=p.x*.8+p.y*.5-mod(t*480.,5280.)+300.,lit=exp(-sh*sh/26000.);\n' +
+    '  float la=sqrt(clamp(L.a,0.,1.)),lg=smoothstep(.05,.4,L.a);vec3 lc=L.rgb/max(L.a,.01);\n' +
+    '  c=mix(tint*br,lc*(.5+.5*bl+.3*lit),lg);r=mix(r,max(r*.6,4.35*la*bl+.4*lit*la),smoothstep(.02,.25,L.a));\n' +
+    '  bump=min(bump,1.)*e;c+=tint*bump*.75*(1.-lg*.6);r+=bump*2.3;\n' +
+    // das Feld wiegt sich wie Stoff unter Wasser; beim Öffnen kommt das Logo nach vorn
+    '  vec2 v=p+mv*9.*e+vec2(3.2*sin(p.y*.0075+t*.6)+1.6*sin(p.x*.011-t*.37),4.2*sin(p.x*.0062+t*.5)+1.8*sin(p.y*.012+t*.43))*e;\n' +
+    '  v=mix(v,mid+(v-mid)*1.1,load*step(.02,L.a));r*=1.+.42*load*lg;\n' +
+    '  if(max(c.r,max(c.g,c.b))<.012){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;return;}\n' +
+    '  r*=px;s=ceil(r*2.+2.);gl_PointSize=s;gl_Position=vec4(v.x/(R*.5)-1.,1.-v.y/(R*.5),0.,1.);}';
+  // Punkt mit weicher Kante; leuchtet über der Seide statt sie abzudecken.
+  const FIELD_FS = 'precision mediump float;varying vec3 c;varying float r,s;void main(){float k=clamp(r-length(gl_PointCoord-.5)*s+.5,0.,1.);' +
+    'float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*k,k*clamp(l*4.,0.,1.));}';
+  const FIELD_PAD = 0.18; // Rand des Felds rund ums Logo, je Seite (Anteil der Logo-Breite)
+  const F = { gl: null, U: {}, tex: [null, null], cur: 0, G: 0, pts: 0, failed: false, running: false,
+    waveAt: -99, o: [0.5, 1.15], C: [[1, 1, 1], [1, 1, 1]], D: [[1, 1, 1], [1, 1, 1]], load: 0, odd: 0, last: 0, px: 1 };
+  const fieldOn = () => settings.pixShape !== 'squares' && !F.failed && (F.gl || fieldSetup());
+
+  function fieldSetup() {
+    try {
+      const cv = $('pixfield');
+      const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+      if (!gl) throw new Error('kein WebGL');
+      const P = gl.createProgram();
+      [[gl.VERTEX_SHADER, FIELD_VS], [gl.FRAGMENT_SHADER, FIELD_FS]].forEach((q) => {
+        const sh = gl.createShader(q[0]);
+        gl.shaderSource(sh, q[1]);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+        gl.attachShader(P, sh);
+      });
+      gl.bindAttribLocation(P, 0, 'g');
+      gl.linkProgram(P);
+      if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P));
+      gl.useProgram(P);
+      ['A', 'B', 'G', 't', 'w', 'load', 'px', 'o', 'C0', 'C1', 'D0', 'D1'].forEach((k) => { F.U[k] = gl.getUniformLocation(P, k); });
+      gl.uniform1i(F.U.A, 0);
+      gl.uniform1i(F.U.B, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      F.tex = [0, 1].map(() => {
+        const tx = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tx);
+        [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        return tx;
+      });
+      F.gl = gl;
+      return true;
+    } catch (e) {
+      F.failed = true;
+      document.body.classList.remove('pixfield');
+      return false;
+    }
+  }
+
+  // Neues Logo ins Feld: alte Punkte bleiben, bis die Welle sie umzeichnet.
+  // cells wie bei showPixel, N Logo-Raster, pitch Bildpunkte je Zelle.
+  function fieldShow(cells, N, pitch, instant) {
+    if (!fieldOn()) return;
+    const gl = F.gl, pad = Math.round(N * FIELD_PAD), G = N + 2 * pad;
+    const cv = $('pixfield'), size = G * pitch;
+    if (cv.width !== size) { cv.width = size; cv.height = size; }
+    const at = (-pad / N * 100) + '%', span = (G / N * 100) + '%';
+    cv.style.left = at; cv.style.top = at; cv.style.width = span; cv.style.height = span;
+    if (F.G !== G) {
+      F.G = G;
+      const pts = new Float32Array(G * G * 2);
+      for (let y = 0, i = 0; y < G; y++) for (let x = 0; x < G; x++) { pts[i++] = x; pts[i++] = y; }
+      gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
+      F.pts = G * G;
+    }
+    F.px = pitch / 10;
+    // Logo als Bild in Feldgröße: Farbe mit Deckung multipliziert, Deckung im Alphakanal.
+    const img = new Uint8Array(G * G * 4);
+    (cells || []).forEach((c) => {
+      const x = c[0] + pad, y = c[1] + pad;
+      if (x < 0 || y < 0 || x >= G || y >= G) return;
+      const a = c[5] === undefined ? 1 : c[5], i = (y * G + x) * 4;
+      img[i] = c[2] * a; img[i + 1] = c[3] * a; img[i + 2] = c[4] * a; img[i + 3] = a * 255;
+    });
+    F.cur = 1 - F.cur;
+    gl.bindTexture(gl.TEXTURE_2D, F.tex[F.cur]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, G, G, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    // Farben: die bisherige wird zur alten, die des Scheins zur neuen.
+    const lit = (rgb, k) => { const m = Math.max(rgb[0], rgb[1], rgb[2], 1), s = 215 / m; return rgb.map((v) => Math.min(1, v * s / 255 * k)); };
+    F.C = [F.C[1], lit(glowRgb, 1)];
+    F.D = [F.D[1], lit(shadeC(glowRgb), 0.8)];
+    F.o = pixFrom < 0 ? [-0.1, 0.62] : pixFrom > 0 ? [1.1, 0.62] : [0.5, 1.15];
+    F.waveAt = instant ? secs() - 9 : secs();
+    document.body.classList.add('pixfield');
+    if (!F.running) { F.running = true; requestAnimationFrame(fieldFrame); }
+  }
+
+  function fieldDraw(now) {
+    const gl = F.gl, cv = $('pixfield'), U = F.U;
+    F.load = toward(F.load, launching ? 1 : 0, 3, Math.min(0.1, (now - (F.last || now)) / 1000));
+    F.last = now;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex[1 - F.cur]);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, F.tex[F.cur]);
+    gl.uniform1f(U.G, F.G);
+    gl.uniform1f(U.t, now / 1000 % 3600);
+    gl.uniform1f(U.w, Math.min(20, secs() - F.waveAt));
+    gl.uniform1f(U.load, F.load);
+    gl.uniform1f(U.px, F.px);
+    gl.uniform2fv(U.o, F.o);
+    gl.uniform3fv(U.C0, F.C[0]); gl.uniform3fv(U.C1, F.C[1]);
+    gl.uniform3fv(U.D0, F.D[0]); gl.uniform3fv(U.D1, F.D[1]);
+    gl.drawArrays(gl.POINTS, 0, F.pts);
+  }
+
+  // 30 Bilder pro Sekunde reichen; bei schwachem Grafikchip 15. Ruht, wenn nichts zu sehen ist.
+  function fieldFrame(now) {
+    const b = document.body.classList;
+    if (!b.contains('pixfield') || !(b.contains('pix') || b.contains('launching'))) { F.running = false; return; }
+    requestAnimationFrame(fieldFrame);
+    if (covered || document.hidden || b.contains('idle')) return;
+    F.odd = (F.odd + 1) % (b.contains('lowpower') ? 4 : 2);
+    if (F.odd) return;
+    fieldDraw(now);
+  }
+  // Für die Tests: ein Bild zeichnen und zählen, wie viele Bildpunkte leuchten.
+  function fieldProbe() {
+    if (!F.gl || !F.G) return { on: false };
+    fieldDraw(performance.now());
+    const cv = $('pixfield'), px = new Uint8Array(cv.width * cv.height * 4);
+    F.gl.readPixels(0, 0, cv.width, cv.height, F.gl.RGBA, F.gl.UNSIGNED_BYTE, px);
+    let lit = 0;
+    for (let i = 3; i < px.length; i += 4) if (px[i] > 40) lit++;
+    return { on: true, lit: lit, G: F.G, size: cv.width };
+  }
+
 
   // Vorarbeit im Hintergrund (Idee aus Silk): Farben und Pixel-Logos der Apps
   // nacheinander berechnen, die nächsten am Fokus zuerst, immer nur eine pro
