@@ -1,4 +1,4 @@
-# Unser Launcher
+# Lichtspiel
 
 Eigener Startbildschirm für [Glasshouse](https://github.com/rorygallagher2024/glasshouse)
 auf gerooteten LG-webOS-Fernsehern. Design: **Spotlight mit Bento-Karten**.
@@ -83,7 +83,7 @@ verbinden, dann unter **Home Assistant control bar** Geräte hinzufügen.
 ## Bauen & installieren
 
 ```sh
-./build.sh            # erzeugt dist/unser-launcher.zip
+./build.sh            # erzeugt dist/lichtspiel.zip
 ```
 
 Im Glasshouse-Dashboard unter **Home → Custom** hochladen oder über den GitHub-Link installieren.
