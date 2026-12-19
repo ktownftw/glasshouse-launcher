@@ -1118,11 +1118,20 @@
     toast(a.title + ' ließ sich nicht öffnen' + (err.message ? ': ' + err.message : ''));
   };
 
-  function endLaunch() {
+  // instant: Die App ist vorne oder war es. Dann ohne Übergänge zurück, sonst
+  // spielt der Rückflug des Logos erst beim Zurückkehren mit Home und sieht aus
+  // wie ein neues Startbild.
+  function endLaunch(instant) {
     clearLaunchTimers();
     if (!launching) return;
     launching = null;
-    document.body.classList.remove('launching');
+    const b = document.body.classList;
+    if (instant) b.add('instant');
+    b.remove('launching');
+    if (instant) {
+      void document.body.offsetWidth; // Stil jetzt übernehmen, solange Übergänge aus sind
+      requestAnimationFrame(() => requestAnimationFrame(() => b.remove('instant')));
+    }
     pixKey = '';
     if (!pixOn()) { ['pix', 'pixshine'].forEach((id) => { const cv = $(id); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }); }
     else { const it = current(); if (it) showPixel(it); }
@@ -1132,8 +1141,7 @@
   // schneller als der Herzschlag von Glasshouse.
   document.addEventListener('visibilitychange', () => {
     snowCheck();
-    if (document.hidden) { clearLaunchTimers(); return; }
-    if (launching) setTimeout(endLaunch, 60);
+    endLaunch(true); // verdeckt: die App ist vorne; wieder sichtbar: zurück ohne Startbild
   });
 
   // ================================================================ Daten
@@ -2025,7 +2033,7 @@
     covered = isCovered;
     clearInterval(clockTimer);
     if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
-    endLaunch();
+    endLaunch(true);
     snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten
     if (!covered) { startClock(); loadAll(); }
