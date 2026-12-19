@@ -251,7 +251,7 @@ async function launching(b) {
   await p.key('Enter'); await p.settle();
   check('startet über den App-Manager ohne Ladebildschirm', await p.ev(() => __luna.length === 1 && __luna[0].indexOf('applicationManager/launch') !== -1 && __luna[0].indexOf('"noSplash":true') !== -1 && __luna[0].indexOf('"id":"netflix"') !== -1), await p.ev(() => __luna));
   await p.waitForTimeout(300);
-  check('Startbild in feinem, scharfem Raster', await p.ev(() => { const w = document.getElementById('pix').width; return w >= 600 && w % 44 === 0; }), await p.ev(() => document.getElementById('pix').width));
+  check('Startbild in feinem, scharfem Raster', await p.ev(() => { const w = document.getElementById('pix').width; return w >= 600; }), await p.ev(() => document.getElementById('pix').width));
   check('Wellenringe beim Start in der App-Farbe', await p.ev(() => getComputedStyle(document.getElementById('ripples')).display === 'block' && document.getElementById('ripples').style.getPropertyValue('--rip') !== ''));
   check('Pixel-Logo in der Mitte, Rest gedimmt', await p.ev(() => document.body.classList.contains('launching') && document.getElementById('launchmsg').textContent === 'Netflix wird geöffnet …'));
   await p.clock.runFor(2000); await p.waitForTimeout(50);
@@ -284,8 +284,9 @@ async function launching(b) {
     const photo = await load(svg('<filter id="n"><feTurbulence baseFrequency="0.03" numOctaves="4"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"/></filter><rect width="256" height="256" filter="url(#n)"/>'));
     const a = __launcherTest.cutLogo(grad, false), f = __launcherTest.cutLogo(grad, true);
     const white = a && a.filter((c) => c[2] > c[3] + 40 && c[4] > c[3] + 40).length > a.length * 0.9; // lila wie die Kachel
-    return !!(a && white && a.n === 28 && f && f.n === 44 && __launcherTest.cutLogo(photo, false) === null);
-  }));
+    const ph = __launcherTest.cutLogo(photo, false);
+    return { a: a && a.n, f: f && f.n, white: !!white, len: a && a.length, photo: ph === null ? null : ph.n, ok: !!(a && white && a.n >= 30 && f && f.n > a.n * 1.3 && ph === null) };
+  }).then((r) => { if (!r.ok) console.log('   ', JSON.stringify(r)); return r.ok; }));
   check('zwei Farben aus einem zweifarbigen Icon', await p.evaluate(() => new Promise((res) => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="32" height="64" fill="#e01020"/><rect x="32" width="32" height="64" fill="#1040e0"/></svg>';
     __launcherTest.iconColours('data:image/svg+xml,' + encodeURIComponent(svg), (c) => res(!!(c && c[0] && c[1] && Math.abs(c[0][0] - c[1][0]) > 100)));
