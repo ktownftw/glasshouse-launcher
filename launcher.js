@@ -320,8 +320,6 @@
 
   function applyGlowColour() {
     $('eyebrow').style.color = 'rgb(' + lighter(glowRgb).join(',') + ')';
-    const it = current();
-    if (it && it.el.className.indexOf('ic') === 0) it.el.style.setProperty('--fg', glowRgb.join(','));
   }
 
   function setGlow(rgb, rgb2) {
