@@ -202,10 +202,38 @@
   // kräftiges Logo verliert. Ergebnis [Haupt, Zweit oder null], oder null bei
   // grauen Icons und Bildern, die nicht gelesen werden dürfen.
   const colourCache = {};
+  // Senderlogos des TV-Tuners: aus tv-logos (github.com/tv-logo/tv-logos), über jsDelivr
+  // geladen; tvlogos.js listet, welche es gibt. Gesucht wird nach dem Sendernamen ohne
+  // HD/SD, sonst Wort für Wort kürzer („WDR Köln HD“ → „WDR“). Kein Treffer: Nummer.
+  const TV_LOGO_BASE = 'https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/germany/';
+  const TV_ALIAS = { prosieben: 'pro-sieben', prosiebenmaxx: 'pro-sieben-maxx', zdfneo: 'zdf-neo', zdfinfo: 'zdf-info', rtl2: 'rtl-zwei', rtlii: 'rtl-zwei', servustv: 'servus-tv-deutchland', ardalpha: 'ard-alpha', swrfernsehen: 'swr', mdrfernsehen: 'mdr', ndrfernsehen: 'ndr', wdrfernsehen: 'wdr', hrfernsehen: 'hr', bayerischesfernsehen: 'br-fernsehen' };
+  let tvIndex = null;
+  const tvKey = (s) => String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
+  function tvLogo(title) {
+    if (!tvIndex) {
+      tvIndex = {};
+      String(window.LICHTSPIEL_TV_LOGOS || '').split(' ').forEach((s) => { if (s && !(tvKey(s) in tvIndex)) tvIndex[tvKey(s)] = s; });
+      Object.keys(TV_ALIAS).forEach((k) => { if (tvIndex[tvKey(TV_ALIAS[k])]) tvIndex[k] = TV_ALIAS[k]; });
+    }
+    const words = String(title || '').replace(/[.]/g, ' ').split(/\s+/).filter(Boolean);
+    while (words.length && /^(hd|sd|uhd|4k)$/i.test(words[words.length - 1])) words.pop();
+    for (let n = words.length; n > 0; n--) {
+      const slug = tvIndex[tvKey(words.slice(0, n).join(''))];
+      if (slug) return TV_LOGO_BASE + slug + '-de.png';
+    }
+    return null;
+  }
+  // Bilder fremder Server nur mit CORS lesbar (für Farben und Pixel).
+  function loadImg(url) {
+    const img = new Image();
+    if (url && url.indexOf(TV_LOGO_BASE) === 0) img.crossOrigin = 'anonymous';
+    return img;
+  }
+
   function iconColours(url, cb) {
     if (!url) return cb(null);
     if (colourCache[url] !== undefined) return cb(colourCache[url]);
-    const img = new Image();
+    const img = loadImg(url);
     img.onload = () => {
       let out = null;
       try {
@@ -252,7 +280,7 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
-  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe() }; // nur für die Tests
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe(), tvLogo: (t) => tvLogo(t) }; // nur für die Tests
   const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
@@ -802,7 +830,7 @@
       res.n = N;
       cb(res);
     };
-    if (h.pixText) {
+    const drawText = () => {
       g.fillStyle = 'rgb(' + (h.pixBg || base).join(',') + ')';
       g.fillRect(0, 0, N, N);
       g.fillStyle = '#fff';
@@ -811,8 +839,9 @@
       g.textBaseline = 'middle';
       g.fillText(h.pixText, N / 2, N / 2 + 1);
       return read('tile');
-    }
-    const img = new Image();
+    };
+    if (h.pixText && !h.iconUrl) return drawText();
+    const img = loadImg(h.iconUrl);
     img.onload = () => {
       if (!h.iconUrl) { g.drawImage(img, 2, 2, N - 4, N - 4); return read('glyph'); }
       const cells = cutLogo(img, fine, base);
@@ -820,7 +849,8 @@
       g.drawImage(img, 0, 0, N, N);
       read('tile');
     };
-    img.onerror = () => cb(null);
+    // Logo nicht ladbar (z. B. offline): Nummer bzw. Kürzel statt nichts.
+    img.onerror = () => (h.pixText ? drawText() : cb(null));
     img.src = h.iconUrl || pixGlyph(h.pix || 'apps');
   }
 
@@ -1462,6 +1492,7 @@
   function channelItem(c, kind) {
     const dot = c.logo ? '<img src="' + esc(c.logo) + '">' : esc(c.number);
     const tuner = kind === 'channel';
+    const logo = c.logo || (tuner ? tvLogo(c.title) : null);
     const fav = tuner && tvFavs.indexOf(c.id) !== -1;
     const cls = (c.playable === false ? 'dim' : '') + (fav ? ' fav' : '');
     const state = (c.logo ? c.number : '') + (fav ? (c.logo ? ' ' : '') + '★' : '');
@@ -1471,12 +1502,12 @@
       el: pill(cls, dot, c.title, state),
       hero: {
         eyebrow: 'Sender ' + c.number + (kind === 'iptv' ? ' · IPTV' : ' · TV') + (fav ? ' · Favorit' : '') + (c.group ? ' · ' + c.group : ''),
-        pixText: c.logo ? null : String(c.number).slice(0, 3),
+        pixText: c.logo ? null : String(c.number).slice(0, 3), // auch Rückfall, wenn das Senderlogo nicht lädt
         pixBg: [40, 70, 140],
         title: c.title,
         sub: base,
         hint: tuner ? 'OK lang: Favorit' : '',
-        iconUrl: c.logo || null
+        iconUrl: logo
       },
       open: opener(kind, c.id),
       hold: tuner ? () => toggleFav(c) : null

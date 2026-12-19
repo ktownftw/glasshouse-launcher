@@ -14,8 +14,8 @@ Bedienung mit Pfeiltasten, Enter und Esc).
   (mit Verlaufskurve der letzten Stunde) und die zuletzt geöffnete App.
 - **Pixel-Logo oben rechts:** Das gewählte Element erscheint als LED-Pixelbild, das
   sich Punkt für Punkt aufbaut: App-Logos ohne Hintergrund (breite Schriftzüge wie
-  „NETFLIX“ in feinerem Raster), Symbole für Eingänge und Zuhause-Geräte, Sendernummern.
-  Ersetzt die Karte „Zuletzt geöffnet“, abschaltbar.
+  „NETFLIX“ in feinerem Raster), Symbole für Eingänge und Zuhause-Geräte, für Tuner-Sender das echte Senderlogo
+  (sonst die Sendernummer). Ersetzt die Karte „Zuletzt geöffnet“, abschaltbar.
 - **Board und Schlagzeilen:** Eine Karte wechselt alle 9 Sekunden zwischen den Einträgen des
   Home-Assistant-Boards und den Schlagzeilen der Nachrichtenleiste. Erscheint nur, wenn beides
   in Glasshouse Home eingerichtet ist; wird es eng, weicht der zweite Messwert.
@@ -159,6 +159,11 @@ stammen die Ideen für das Pixel-Logo: Punkte, deren Größe der Abdeckung folgt
 der App-Farbe, der Aufbau als Welle, Atmen, Lichtstreif und die Wellenringe beim App-Start.
 Das Ausschneiden der Logos aus ihrer Kachel, das Verkleinern auf das Punkt-Raster und der Shader
 des Punktfelds sind aus Dots übernommen (Copyright (c) 2026 alharethh, MIT-Lizenz).
+
+Die Senderlogos der Tuner-Sender stammen aus [tv-logos](https://github.com/tv-logo/tv-logos).
+Der Launcher liefert sie nicht mit: `tvlogos.js` enthält nur die Namen der deutschen Logos, die
+Bilder lädt der Fernseher bei Bedarf über jsDelivr. Ohne Netz oder ohne passendes Logo erscheint
+die Sendernummer. Die Logos sind Marken der jeweiligen Sender.
 
 ## Live-Demo
 
