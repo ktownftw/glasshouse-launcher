@@ -448,10 +448,37 @@ async function cards(b) {
   await z.close();
 }
 
+// Bildschirmschoner „Lichtspiel Seide“: dieselben Regeln, die Glasshouse beim Einlesen prüft
+// (scripts/check-screensavers.py, SCREENSAVER-DESIGN.md), dazu den Shader mit WebGL übersetzen.
+async function screensaver(b) {
+  console.log('Bildschirmschoner Lichtspiel Seide');
+  const fsys = require('fs'), dir = path.join(__dirname, '..', 'screensaver', 'lichtspiel-seide');
+  const name = path.basename(dir), m = JSON.parse(fsys.readFileSync(path.join(dir, 'saver.json'), 'utf8'));
+  const qml = fsys.readFileSync(path.join(dir, 'main.qml'), 'utf8');
+  check('Ordnername nach Glasshouse-Regeln', /^[a-z0-9][a-z0-9-]{0,31}$/.test(name));
+  check('saver.json: Format 1, Version, Name und Beschreibung auf Englisch, kein id', m.manifest === 1 && typeof m.version === 'string' && m.name.en && m.description.en && !('id' in m));
+  const known = { level: '__TVWEB_LEVEL__', choice: '__TVWEB_CHOICE__' };
+  check('nur bekannte uses, jeder Platzhalter angemeldet', m.uses.every((u) => known[u]) && (qml.match(/__TVWEB_[A-Z0-9_]+__/g) || []).every((ph) => m.uses.some((u) => known[u] === ph)));
+  check('Farbwahl: Standard vorhanden, Werte nur aus erlaubten Zeichen', m.choices.options.some((o) => o.id === m.choices.default) && m.choices.options.every((o) => /^[A-Za-z0-9.=&_-]+$/.test(o.value)));
+  const bare = qml.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  check('QML: QtQuick 2.4, Klammern ausgeglichen', /^import QtQuick 2\.4$/m.test(qml) && (bare.match(/{/g) || []).length === (bare.match(/}/g) || []).length);
+  check('ZIP-Größe: unter 200 Dateien und 5 MB', fsys.readdirSync(dir).length < 200 && fsys.readdirSync(dir).reduce((n, f) => n + fsys.statSync(path.join(dir, f)).size, 0) < 5e6);
+  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\n/)[1];
+  const p = await b.newPage();
+  const res = await p.evaluate((src) => {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const sh = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? 'ok' : gl.getShaderInfoLog(sh);
+  }, fsrc);
+  check('Seiden-Shader lässt sich übersetzen (OpenGL ES 2)', res === 'ok', res);
+  await p.close();
+}
+
 (async () => {
   const b = await chromium.launch();
   try {
-    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards];
+    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
     const only = process.env.ONLY;
     for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);

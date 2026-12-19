@@ -88,11 +88,24 @@ verbinden, dann unter **Home Assistant control bar** Geräte hinzufügen.
 ## Bauen & installieren
 
 ```sh
-./build.sh            # erzeugt dist/lichtspiel.zip
+./build.sh            # erzeugt dist/lichtspiel.zip und dist/lichtspiel-seide.zip
 ```
 
 Im Glasshouse-Dashboard unter **Home → Custom** hochladen oder über den GitHub-Link installieren.
 Läuft ab **webOS 5** (Chromium 68).
+
+## Bildschirmschoner „Lichtspiel Seide“
+
+Die Seidenwellen als eigener Glasshouse-Bildschirmschoner (Ordner `screensaver/lichtspiel-seide`,
+QML mit einem Shader): langsame Stofffalten im Dunkeln, von einem Licht gestreift, das über Minuten
+über den ganzen Bildschirm wandert. Farben im Dashboard wählbar (Wechselnd, Silber, Abendrot,
+Polarlicht, Tiefsee, Bernstein, Amethyst); „Wechselnd“ wechselt alle 90 Sekunden weich. Gebaut nach
+Glasshouses Regeln gegen Einbrennen: kein fester Mittelpunkt, überwiegend dunkel, jeder Start an
+einer anderen Stelle, gedimmt bei niedriger Helligkeit, 30 Bilder pro Sekunde in 640 × 360.
+
+Installieren: Im Glasshouse-Dashboard unter **Screensaver → Community screen savers → Install from
+a GitHub link or .zip URL** die Adresse von `lichtspiel-seide.zip` aus dem neuesten Release
+eintragen, dann unter **Screensaver** auswählen.
 
 ## Testen
 

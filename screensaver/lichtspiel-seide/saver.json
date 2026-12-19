@@ -1,0 +1,31 @@
+{
+  "manifest": 1,
+  "version": "1.0.0",
+  "name": {
+    "en": "Lichtspiel Silk",
+    "de": "Lichtspiel Seide",
+    "es": "Lichtspiel Seda"
+  },
+  "description": {
+    "en": "Slow folds of silk in the dark, lit by a wandering light; the colours turn over time.",
+    "de": "Langsame Seidenfalten im Dunkeln, von einem wandernden Licht gestreift; die Farben wechseln mit der Zeit.",
+    "es": "Lentos pliegues de seda en la oscuridad, rozados por una luz errante; los colores cambian con el tiempo."
+  },
+  "author": "ktownftw",
+  "license": "MIT",
+  "homepage": "https://github.com/ktownftw/glasshouse-launcher",
+  "uses": ["level", "choice"],
+  "choices": {
+    "label": { "en": "Colours", "de": "Farben", "es": "Colores" },
+    "default": "wechselnd",
+    "options": [
+      { "id": "wechselnd", "name": { "en": "Changing", "de": "Wechselnd", "es": "Cambiantes" }, "value": "wechselnd" },
+      { "id": "seide", "name": { "en": "Silver", "de": "Silber", "es": "Plata" }, "value": "seide" },
+      { "id": "abendrot", "name": { "en": "Sunset", "de": "Abendrot", "es": "Atardecer" }, "value": "abendrot" },
+      { "id": "polarlicht", "name": { "en": "Aurora", "de": "Polarlicht", "es": "Aurora" }, "value": "polarlicht" },
+      { "id": "tiefsee", "name": { "en": "Deep sea", "de": "Tiefsee", "es": "Mar profundo" }, "value": "tiefsee" },
+      { "id": "bernstein", "name": { "en": "Amber", "de": "Bernstein", "es": "Ámbar" }, "value": "bernstein" },
+      { "id": "amethyst", "name": { "en": "Amethyst", "de": "Amethyst", "es": "Amatista" }, "value": "amethyst" }
+    ]
+  }
+}
