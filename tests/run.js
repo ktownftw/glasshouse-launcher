@@ -64,6 +64,10 @@ async function start(b) {
   check('„Weitere Apps“ hinter den Apps', (await p.ev(() => [...document.querySelectorAll('.row h2')].map((h) => h.textContent).join('/'))) === 'Apps/Zuhause/Eingänge/Sender');
   check('englische Zustände übersetzt', (await p.ev(() => document.querySelector('.row-ha').textContent)).indexOf('Steckdose FensterlichtAus') !== -1);
   check('Eingang ohne HDMI-Port ohne Schild', (await p.ev(() => [...document.querySelectorAll('.row-inputs .pl')].pop().textContent)) === 'AirPlay');
+  check('Kacheln und Pillen ohne weiche Schatten (Fokus nur als Rahmen)', await p.ev(() => {
+    const blur = (v) => v !== 'none' && v.split(/,(?![^(]*\))/).some((x) => !/inset/.test(x) && (x.match(/-?[\d.]+px/g) || []).length >= 3 && parseFloat(x.match(/-?[\d.]+px/g)[2]) > 0);
+    return [...document.querySelectorAll('.ic, .pl')].slice(0, 12).every((el) => !blur(getComputedStyle(el).boxShadow) && !blur(getComputedStyle(el, '::after').boxShadow));
+  }));
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
 }

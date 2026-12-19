@@ -121,14 +121,15 @@ html, body {
 .strip.pills { padding: 1.6vh 0 1.6vh; }
 .track { display: inline-block; vertical-align: top; white-space: nowrap; padding: 0 var(--side); transition: transform 260ms cubic-bezier(.2,.7,.2,1); will-change: transform; }
 
-/* Große App-Icons. Ring und Farbschein des Fokus liegen auf ::after und werden nur
-   ein-/ausgeblendet (Opacity läuft auf dem Grafikchip, Schatten-Übergänge nicht). */
+/* Große App-Icons. Der Fokusring liegt auf ::after und wird nur ein-/ausgeblendet.
+   Bewusst ohne weiche Schatten: Am Fernseher kostet ihr Neuzeichnen nach jedem
+   Fokuswechsel die Seidenwellen ein Bild (gemessen: 81 → 58 ms Bildlücke). */
 .ic {
   position: relative; display: inline-block; vertical-align: bottom; width: var(--icon); height: var(--icon); margin-right: 3.6vh;
   border-radius: 24%; background: rgba(255,255,255,0.08);
-  box-shadow: inset 0 0 0 1px var(--line), 0 1.4vh 3vh rgba(0,0,0,0.40);
+  box-shadow: inset 0 0 0 1px var(--line);
   transform-origin: 50% 100%; transition: transform 240ms cubic-bezier(.2,.7,.2,1);
-  color: #e9edf4; --fg: var(--accent-rgb);
+  color: #e9edf4;
 }
 .ic img { display: block; width: 100%; height: 100%; border-radius: inherit; }
 .ic .fb { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
@@ -139,10 +140,10 @@ html, body {
   background-image: linear-gradient(160deg, rgba(255,255,255,0.18), rgba(0,0,0,0.18));
 }
 .ic.moving { transform: scale(1.22) translateY(-1.6vh); }
-.ic.moving::after { opacity: 1; box-shadow: 0 0 0 0.5vh var(--accent), 0 3vh 6vh rgba(0,0,0,0.55); }
+.ic.moving::after { opacity: 1; box-shadow: 0 0 0 0.5vh var(--accent); }
 .ic::after {
   content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 0 0.5vh #fff, 0 2.6vh 6vh rgba(var(--fg), 0.55); opacity: 0; transition: opacity 240ms;
+  box-shadow: 0 0 0 0.5vh #fff; opacity: 0; transition: opacity 240ms;
 }
 .ic.focus { transform: scale(1.22); }
 .ic.focus::after { opacity: 1; }
@@ -156,7 +157,7 @@ html, body {
 }
 .pl::after {
   content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none;
-  background: rgba(255,255,255,0.10); box-shadow: 0 0 0 0.45vh #fff, 0 1.4vh 3vh rgba(0,0,0,0.45); opacity: 0; transition: opacity 200ms;
+  background: rgba(255,255,255,0.10); box-shadow: 0 0 0 0.45vh #fff; opacity: 0; transition: opacity 200ms;
 }
 .pl .dot {
   width: 4.8vh; height: 4.8vh; border-radius: 50%; flex: none; margin-right: 1.3vh; overflow: hidden;
