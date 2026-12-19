@@ -113,6 +113,33 @@ async function home(b) {
   await p.close();
 }
 
+// Senderlogos des TV-Tuners aus tv-logos; im Test liefert eine Route statt jsDelivr ein Bild.
+async function senderlogos(b) {
+  console.log('Senderlogos');
+  const p = await launch(b);
+  const map = await p.ev(() => ['Das Erste HD', 'ZDF', 'WDR Köln HD', 'ProSieben', 'SAT.1', 'kabel eins', 'n-tv', 'ZDFneo', 'Unbekannter Kanal 7'].map((t) => {
+    const u = window.__launcherTest.tvLogo(t); return u ? u.split('/').pop() : null;
+  }));
+  check('Sendernamen finden ihr Logo (ohne HD, Wort für Wort kürzer)', map.join() === 'das-erste-de.png,zdf-de.png,wdr-de.png,pro-sieben-de.png,sat-1-de.png,kabel-eins-de.png,ntv-de.png,zdf-neo-de.png,', map.join());
+  await p.close();
+  for (const offline of [false, true]) {
+    const q = await launch(b);
+    const asked = [];
+    await q.route('https://cdn.jsdelivr.net/**', (r) => {
+      asked.push(r.request().url().split('/').pop());
+      if (offline) return r.abort();
+      r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect x="20" y="20" width="160" height="80" rx="20" fill="#1e5aa8"/><text x="100" y="78" font-size="52" font-family="sans-serif" font-weight="700" fill="#fff" text-anchor="middle">1</text></svg>' });
+    });
+    await q.key('ArrowDown', 4); await q.key('ArrowLeft', 14); await q.settle();
+    await q.waitForTimeout(800);
+    const f = await q.ev(() => window.__launcherTest.field());
+    check(offline ? 'ohne Netz: Nummer statt Logo' : 'Logo von „Das Erste“ geladen und gezeichnet', asked.indexOf('das-erste-de.png') !== -1 && f.on && f.lit > 5000, { asked, lit: f.lit });
+    check('keine Fehler', !q.errors.length, q.errors);
+    await q.close();
+  }
+}
+
 async function favourites(b) {
   console.log('TV-Favoriten');
   const p = await launch(b);
@@ -502,7 +529,7 @@ async function screensaver(b) {
 (async () => {
   const b = await chromium.launch();
   try {
-    const all = [start, navigation, home, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
+    const all = [start, navigation, home, senderlogos, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
     const only = process.env.ONLY;
     for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
