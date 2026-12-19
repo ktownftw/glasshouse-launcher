@@ -1,5 +1,5 @@
 /*
- * Unser Launcher – Logik („Spotlight mit Bento-Karten“).
+ * Lichtspiel – Logik („Spotlight mit Bento-Karten“).
  *
  * Läuft im Browser des Fernsehers ab webOS 5 (Chromium 68): let/const,
  * Pfeilfunktionen und Template-Literale ja; kein ?. / ??, kein Array.flat,

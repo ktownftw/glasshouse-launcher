@@ -1,5 +1,5 @@
 /*
- * Unser Launcher – „Spotlight mit Bento-Karten“.
+ * Lichtspiel – „Spotlight mit Bento-Karten“.
  * webOS 5+ (Chromium 68): kein flex-gap, kein clamp(), kein conic-gradient, kein backdrop-filter.
  */
 @font-face { font-family: "UL Inter"; font-weight: 400; src: url(fonts/Inter-Regular.woff2) format("woff2"); }
