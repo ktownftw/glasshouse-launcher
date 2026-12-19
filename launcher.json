@@ -489,6 +489,20 @@
           }
         },
         {
+          "value": "1",
+          "label": {
+            "en": "After 1 minute",
+            "de": "Nach 1 Minute"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "After 2 minutes",
+            "de": "Nach 2 Minuten"
+          }
+        },
+        {
           "value": "3",
           "label": {
             "en": "After 3 minutes",
@@ -496,10 +510,122 @@
           }
         },
         {
+          "value": "4",
+          "label": {
+            "en": "After 4 minutes",
+            "de": "Nach 4 Minuten"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "After 5 minutes",
+            "de": "Nach 5 Minuten"
+          }
+        },
+        {
+          "value": "6",
+          "label": {
+            "en": "After 6 minutes",
+            "de": "Nach 6 Minuten"
+          }
+        },
+        {
+          "value": "7",
+          "label": {
+            "en": "After 7 minutes",
+            "de": "Nach 7 Minuten"
+          }
+        },
+        {
+          "value": "8",
+          "label": {
+            "en": "After 8 minutes",
+            "de": "Nach 8 Minuten"
+          }
+        },
+        {
+          "value": "9",
+          "label": {
+            "en": "After 9 minutes",
+            "de": "Nach 9 Minuten"
+          }
+        },
+        {
           "value": "10",
           "label": {
             "en": "After 10 minutes",
             "de": "Nach 10 Minuten"
+          }
+        },
+        {
+          "value": "11",
+          "label": {
+            "en": "After 11 minutes",
+            "de": "Nach 11 Minuten"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "en": "After 12 minutes",
+            "de": "Nach 12 Minuten"
+          }
+        },
+        {
+          "value": "13",
+          "label": {
+            "en": "After 13 minutes",
+            "de": "Nach 13 Minuten"
+          }
+        },
+        {
+          "value": "14",
+          "label": {
+            "en": "After 14 minutes",
+            "de": "Nach 14 Minuten"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "After 15 minutes",
+            "de": "Nach 15 Minuten"
+          }
+        },
+        {
+          "value": "20",
+          "label": {
+            "en": "After 20 minutes",
+            "de": "Nach 20 Minuten"
+          }
+        },
+        {
+          "value": "25",
+          "label": {
+            "en": "After 25 minutes",
+            "de": "Nach 25 Minuten"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "After 30 minutes",
+            "de": "Nach 30 Minuten"
+          }
+        },
+        {
+          "value": "45",
+          "label": {
+            "en": "After 45 minutes",
+            "de": "Nach 45 Minuten"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "After 60 minutes",
+            "de": "Nach 60 Minuten"
           }
         }
       ],

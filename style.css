@@ -283,6 +283,13 @@ body.night #snow { opacity: 0.75; }
   filter: drop-shadow(0 0.6vh 1.2vh rgba(0,0,0,0.35));
 }
 #snowman.up { opacity: 1; transform: none; animation: snowman-wobble 6s ease-in-out 3s infinite; }
+/* Rentier links neben dem Schneemann, nickt ab und zu (versetzt zum Wackeln) */
+#reindeer {
+  position: absolute; right: calc(8vw + 16vh + 1vw); bottom: 1.4vh; height: 18vh; width: calc(18vh * 22 / 20);
+  opacity: 0; transform: translateY(2vh); transition: opacity 1.2s ease, transform 1.2s ease; transform-origin: 50% 100%;
+  filter: drop-shadow(0 0.6vh 1.2vh rgba(0,0,0,0.35));
+}
+#reindeer.up { opacity: 1; transform: none; animation: snowman-wobble 7s ease-in-out 5s infinite; }
 @keyframes snowman-wobble {
   0%, 80%, 100% { transform: rotate(0deg); }
   85% { transform: rotate(-3deg); }
