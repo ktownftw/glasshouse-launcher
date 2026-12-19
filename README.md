@@ -25,8 +25,10 @@ Bedienung mit Pfeiltasten, Enter und Esc).
 - **Seidenwellen:** bewegter Hintergrund aus Stofffalten, vom Grafikchip berechnet (WebGL).
   Das Licht folgt dem Fokus, eine Welle trägt die Farben der neuen App über den Stoff.
   Schafft der Chip es nicht, wird das Bild kleiner statt langsamer; ohne WebGL bleibt das Bild.
-- **Pixel-Logo:** Das Logo wird von den Rändern aus aus seiner Kachel geschnitten, auch bei
-  Verläufen; Bilder, die die Kachel füllen, bleiben Kachel. Beim App-Start in feinerem Raster.
+- **Pixel-Logo:** Das Logo wird wie bei Dots aus seiner Kachel geschnitten: Jeder Bildpunkt zählt
+  so weit zum Logo, wie er sich von der Kachelfarbe abhebt, so bleiben dünne Linien erhalten.
+  Kacheln mit Verlauf werden von den Rändern aus geflutet; Bilder, die die Kachel füllen, bleiben
+  Kachel. Ein Logo bedeckt etwa 39 × 39 Punkte (breite Schriftzüge mehr), beim App-Start feiner.
   Runde Punkte, deren Größe der Form folgt (oder eckige LEDs), weiße Logos in der Farbe der App,
   Aufbau als Welle aus der Richtung des Fokus, langsames Atmen und ein Lichtstreif alle paar
   Sekunden. Beim App-Start laufen Wellenringe vom Logo aus. Kommt der Grafikchip mit den
@@ -132,6 +134,8 @@ aus Silk übernommen.
 Aus [Dots](https://github.com/alharethh/glasshouse-dots), ebenfalls von alharethh (MIT-Lizenz),
 stammen die Ideen für das Pixel-Logo: Punkte, deren Größe der Abdeckung folgt, weiße Logos in
 der App-Farbe, der Aufbau als Welle, Atmen, Lichtstreif und die Wellenringe beim App-Start.
+Das Ausschneiden der Logos aus ihrer Kachel und das Verkleinern auf das Punkt-Raster sind aus
+Dots übernommen (Copyright (c) 2026 alharethh, MIT-Lizenz).
 
 ## Live-Demo
 

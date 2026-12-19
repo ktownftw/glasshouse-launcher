@@ -597,122 +597,181 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  // Bei App-Icons: einfarbigen Hintergrund (Farbe der Ecken) erkennen und das Logo
-  // davor auf die ganze Fläche vergrößern. Liefert das Quell-Rechteck und die
-  // Hintergrundfarbe, oder null, wenn das Icon keinen einfarbigen Hintergrund hat.
-  // Logo aus dem Icon ausschneiden (Idee aus Silk): Der Hintergrund wird von den
-  // Rändern aus geflutet, Schritt für Schritt nur zu ähnlichen Nachbarn. So fällt
-  // auch ein Verlauf weg, während scharfe Logo-Kanten stehen bleiben. Danach wird
-  // auf das Raster verkleinert: eine Zelle leuchtet, wenn sie zu 40 % Logo ist.
-  // Liefert die Zellen oder null (dann ist es ein Bild, das die Kachel füllt).
-  function cutLogo(img, fine, base) {
-    const M = fine ? 192 : 128, n = M * M;
-    const c = document.createElement('canvas');
-    c.width = c.height = M;
-    const g = c.getContext('2d');
-    g.drawImage(img, 0, 0, M, M);
-    let px;
-    try { px = g.getImageData(0, 0, M, M).data; } catch (e) { return null; }
-    const d = (p, q) => Math.abs(px[p * 4] - px[q * 4]) + Math.abs(px[p * 4 + 1] - px[q * 4 + 1]) + Math.abs(px[p * 4 + 2] - px[q * 4 + 2]);
-    const clear = (p) => px[p * 4 + 3] < 128;
-    // Rand der Kachel ruhig genug? Ein Foto hat hier viel Unruhe.
-    const e = Math.round(M * 0.04), ring = [];
-    for (let k = e; k < M - e; k += M / 64) ring.push(e * M + k, (M - 1 - e) * M + k, k * M + e, k * M + M - 1 - e);
-    const solid = ring.filter((p) => !clear(p));
-    const plate = solid.length > ring.length * 0.4;
-    if (plate) {
-      let rough = 0;
-      for (let k = 4; k < ring.length; k++) rough += d(ring[k], ring[k - 4]);
-      if (rough / ring.length > 14) return null;
-    }
-    // Fluten
-    const bg = new Uint8Array(n), todo = [];
-    const add = (p, from) => {
-      if (bg[p]) return;
-      if (clear(p) || from < 0 || (!clear(from) && d(p, from) < 34)) { bg[p] = 1; todo.push(p); }
+  // Logo aus dem App-Icon ausschneiden. Ausschneiden und Verkleinern stammen aus Dots
+  // (github.com/alharethh/glasshouse-dots, MIT-Lizenz, Copyright (c) 2026 alharethh):
+  // Die Kachelfarbe wird an den Rändern gesucht; jeder Bildpunkt wird so deutlich Logo,
+  // wie er sich von ihr abhebt, so bleiben dünne Linien und weiche Kanten erhalten.
+  // Weiße Logos auf farbiger Kachel leuchten in der Farbe der Kachel, schwarze werden weiß.
+  // Kachel mit Verlauf (findet Dots nicht): Hintergrund von den Rändern aus fluten (Idee
+  // aus Silk). Liefert die Punkte oder null (dann ist es ein Bild, das die Kachel füllt).
+  const dotsCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  const dotsBright = (r, g, b) => (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+  const dotsVivid = (r, g, b) => { const m = Math.max(r, g, b); return m ? (m - Math.min(r, g, b)) / m : 0; };
+  const dotsFar = (d, i, c) => { const r = d[i] - c[0], g = d[i + 1] - c[1], b = d[i + 2] - c[2]; return Math.sqrt(r * r + g * g + b * b); };
+  // Farbe der Kachel, auf der das Logo sitzt, oder null.
+  function dotsPlate(d, w, h) {
+    const got = [], edge = Math.max(1, Math.round(w / 64));
+    let i;
+    const look = (x, y, dx, dy) => {
+      for (let k = 0; k < w / 3; k++, x += dx, y += dy) if (d[(y * w + x) * 4 + 3] > 200) {
+        i = ((y + dy * edge) * w + x + dx * edge) * 4; if (d[i + 3] > 200) got.push(i); return;
+      }
     };
-    for (let k = 0; k < M; k++) { add(k, -1); add(n - 1 - k, -1); add(k * M, -1); add(k * M + M - 1, -1); }
-    while (todo.length) {
-      const p = todo.pop(), x = p % M;
-      if (x) add(p - 1, p);
-      if (x < M - 1) add(p + 1, p);
-      if (p >= M) add(p - M, p);
-      if (p < n - M) add(p + M, p);
+    for (let y = 0; y < h; y++) { look(0, y, 1, 0); look(w - 1, y, -1, 0); }
+    for (let x = 0; x < w; x++) { look(x, 0, 0, 1); look(x, h - 1, 0, -1); }
+    if (got.length < w) return null;
+    const mid = [0, 1, 2].map((k) => { const v = got.map((j) => d[j + k]).sort((p, q) => p - q); return v[v.length >> 1]; });
+    return got.filter((j) => dotsFar(d, j, mid) < 34).length / got.length > 0.7 ? mid : null;
+  }
+  // Nimmt die Kachel weg (schreibt in d); liefert false, wenn nichts übrig bliebe.
+  function dotsBare(d, w, h, c) {
+    const n = w * h, grey = dotsVivid(c[0], c[1], c[2]) < 0.25 || Math.max(c[0], c[1], c[2]) < 42, glow = liftC(c);
+    let reach = null, seen = 0, p, x;
+    if (grey && dotsBright(c[0], c[1], c[2]) > 0.12) {
+      // helle Kachel: nur was am Rand hängt, damit ein weißer Pfeil im Logo bleibt
+      reach = new Uint8Array(n);
+      const todo = [];
+      const add = (q) => { if (!reach[q] && (d[q * 4 + 3] < 200 || dotsFar(d, q * 4, c) < 92)) { reach[q] = 1; todo.push(q); } };
+      for (let k = 0; k < w; k++) { add(k); add(n - 1 - k); }
+      for (let k = 0; k < h; k++) { add(k * w); add(k * w + w - 1); }
+      while (todo.length) { p = todo.pop(); x = p % w; if (x) add(p - 1); if (x < w - 1) add(p + 1); if (p >= w) add(p - w); if (p < n - w) add(p + w); }
+      // und die kleinen Löcher in Buchstaben
+      const been = new Uint8Array(n);
+      let hole;
+      const next = (q) => { if (!been[q] && !reach[q] && d[q * 4 + 3] > 127 && dotsFar(d, q * 4, c) < 92) { been[q] = 1; hole.push(q); } };
+      for (let k = 0; k < n; k++) {
+        hole = []; next(k);
+        for (let z = 0; z < hole.length; z++) { p = hole[z]; x = p % w; if (x) next(p - 1); if (x < w - 1) next(p + 1); if (p >= w) next(p - w); if (p < n - w) next(p + w); }
+        if (hole.length < n * 0.0075) for (let z = 0; z < hole.length; z++) reach[hole[z]] = 1;
+      }
     }
-    // Löcher in Buchstaben (z. B. im „O“) haben die Farbe der Kachel.
+    const out = new Uint8ClampedArray(d), away = new Float32Array(n);
+    for (p = 0; p < n; p++) away[p] = d[p * 4 + 3] < 128 ? 0 : dotsFar(d, p * 4, c);
+    for (p = 0; p < n; p++) {
+      const i = p * 4;
+      if (reach && !(reach[p] || reach[p - 1] || reach[p + 1] || reach[p - w] || reach[p + w])) { seen += Math.max(d[i], d[i + 1], d[i + 2]) / 255; continue; }
+      const px = p % w, py = (p / w) | 0;
+      let best = p, m = away[p], j;
+      if (m > 8) for (let y = Math.max(0, py - 2); y <= Math.min(h - 1, py + 2); y++) for (let k = Math.max(0, px - 2); k <= Math.min(w - 1, px + 2); k++) if (away[j = y * w + k] > m) { m = away[j]; best = j; }
+      if (m < 40) { out[i + 3] = 0; continue; }
+      let a = Math.max(0, Math.min(1, (away[p] - 8) / (m - 8) / 0.95));
+      j = a > 0.9 ? i : best * 4;
+      let q = [d[j], d[j + 1], d[j + 2]];
+      const l = dotsBright(q[0], q[1], q[2]), top = Math.max(q[0], q[1], q[2]);
+      if (!grey && l > 0.45 && dotsVivid(q[0], q[1], q[2]) < 0.35) q = glow.map((v) => (v * 0.72 + 0.28) * 255 * Math.min(1, l * 1.05));
+      a *= Math.min(1, top / 110); // Schwarzes sähe man auf Schwarz nicht
+      if (d[i + 3] < 200) a *= d[i + 3] / 255;
+      out[i] = q[0]; out[i + 1] = q[1]; out[i + 2] = q[2]; out[i + 3] = 255 * a;
+      seen += a * Math.max(q[0], q[1], q[2]) / 255;
+    }
+    if (seen / n < 0.012) return false;
+    d.set(out);
+    return true;
+  }
+  // Kachel mit Verlauf: von den Rändern aus fluten, Schritt für Schritt nur zu ähnlichen
+  // Nachbarn. Liefert true, wenn ein Logo übrig bleibt (dann steht es in d).
+  function floodBare(d, w, h, base) {
+    const n = w * h, clear = (p) => d[p * 4 + 3] < 128;
+    const dd = (p, q) => Math.abs(d[p * 4] - d[q * 4]) + Math.abs(d[p * 4 + 1] - d[q * 4 + 1]) + Math.abs(d[p * 4 + 2] - d[q * 4 + 2]);
+    const e = Math.round(w * 0.04), ring = [];
+    for (let k = e; k < w - e; k += w / 64) { const kk = Math.round(k); ring.push(e * w + kk, (h - 1 - e) * w + kk, kk * w + e, kk * w + w - 1 - e); }
+    let rough = 0;
+    for (let k = 4; k < ring.length; k++) rough += dd(ring[k], ring[k - 4]);
+    if (rough / ring.length > 14) return false; // Foto: zu unruhiger Rand
+    const bg = new Uint8Array(n), todo = [];
+    const add = (p, from) => { if (bg[p]) return; if (clear(p) || from < 0 || (!clear(from) && dd(p, from) < 34)) { bg[p] = 1; todo.push(p); } };
+    for (let k = 0; k < w; k++) { add(k, -1); add(n - 1 - k, -1); }
+    for (let k = 0; k < h; k++) { add(k * w, -1); add(k * w + w - 1, -1); }
+    while (todo.length) { const p = todo.pop(), x = p % w; if (x) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); }
     let pr = 0, pg = 0, pb = 0, pn = 0;
-    for (let p = 0; p < n; p += 7) if (bg[p] && !clear(p)) { pr += px[p * 4]; pg += px[p * 4 + 1]; pb += px[p * 4 + 2]; pn++; }
-    if (plate && pn) {
-      pr /= pn; pg /= pn; pb /= pn;
-      for (let p = 0; p < n; p++) {
-        if (!bg[p] && !clear(p) && Math.abs(px[p * 4] - pr) + Math.abs(px[p * 4 + 1] - pg) + Math.abs(px[p * 4 + 2] - pb) < 40) bg[p] = 1;
-      }
-    }
-    // Wie viel Logo ist übrig, und wo?
-    let x0 = M, y0 = M, x1 = -1, y1 = -1, fg = 0, farthest = 0;
-    const off = (p) => Math.abs(px[p * 4] - pr) + Math.abs(px[p * 4 + 1] - pg) + Math.abs(px[p * 4 + 2] - pb);
+    for (let p = 0; p < n; p += 7) if (bg[p] && !clear(p)) { pr += d[p * 4]; pg += d[p * 4 + 1]; pb += d[p * 4 + 2]; pn++; }
+    if (!pn) return false;
+    const plate = [pr / pn, pg / pn, pb / pn];
+    for (let p = 0; p < n; p++) if (!bg[p] && !clear(p) && dotsFar(d, p * 4, plate) < 30) bg[p] = 1; // Löcher in Buchstaben
+    let fg = 0;
+    for (let p = 0; p < n; p++) if (!bg[p] && !clear(p)) fg++;
+    if (fg < n * 0.012 || fg > n * 0.8) return false;
+    const mx = Math.max(plate[0], plate[1], plate[2]);
+    const app = mx > 60 && (mx - Math.min(plate[0], plate[1], plate[2])) / mx > 0.35 ? liftC(plate) : null, tint = lighter(base);
     for (let p = 0; p < n; p++) {
-      if (bg[p] || clear(p)) continue;
-      fg++;
-      if (pn && off(p) > farthest) farthest = off(p);
-      const x = p % M, y = (p / M) | 0;
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      const i = p * 4;
+      if (bg[p] || clear(p)) { d[i + 3] = 0; continue; }
+      let q = [d[i], d[i + 1], d[i + 2]];
+      const l = dotsBright(q[0], q[1], q[2]);
+      if (Math.max(q[0], q[1], q[2]) < 70) q = tint;
+      else if (app && l > 0.45 && dotsVivid(q[0], q[1], q[2]) < 0.35) q = app.map((v) => (v * 0.72 + 0.28) * 255 * Math.min(1, l * 1.05));
+      d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2];
+      d[i + 3] = Math.min(255, Math.max(0, (dotsFar(d, i, plate) - 20) * 4)); // Kantenglättung bleibt weich
     }
-    if (fg < n * 0.012 || fg > n * 0.8) return null;
-    const w = x1 - x0 + 1, h = y1 - y0 + 1, wide = w / h;
-    // Breite Schriftzüge (z. B. NETFLIX) brauchen ein feineres Raster.
-    const N = fine ? (wide > 3 ? 84 : wide > 1.6 ? 64 : 44) : (wide > 3 ? 56 : wide > 1.6 ? 42 : PIX_N);
-    const side = Math.max(w, h) * 1.08, ox = (x0 + x1 + 1) / 2 - side / 2, oy = (y0 + y1 + 1) / 2 - side / 2, cs = side / N;
-    const tint = lighter(base);
-    const plateMax = Math.max(pr, pg, pb);
-    const appTint = plate && pn && plateMax > 60 && (plateMax - Math.min(pr, pg, pb)) / plateMax > 0.35 ? liftC([pr, pg, pb]) : null;
-    const out = [];
-    for (let cy = 0; cy < N; cy++) {
-      for (let cx = 0; cx < N; cx++) {
-        const sx0 = Math.floor(ox + cx * cs), sx1 = Math.max(sx0 + 1, Math.floor(ox + (cx + 1) * cs));
-        const sy0 = Math.floor(oy + cy * cs), sy1 = Math.max(sy0 + 1, Math.floor(oy + (cy + 1) * cs));
-        let all = 0, on = 0, r = 0, gg = 0, bb = 0, kn = 0, kr = 0, kg = 0, kb = 0;
-        for (let y = sy0; y < sy1; y++) {
-          if (y < 0 || y >= M) { all += sx1 - sx0; continue; }
-          for (let x = sx0; x < sx1; x++) {
-            all++;
-            if (x < 0 || x >= M) continue;
-            const p = y * M + x;
-            if (bg[p] || clear(p)) continue;
-            on++; r += px[p * 4]; gg += px[p * 4 + 1]; bb += px[p * 4 + 2];
-            // Kern des Logos: deutlich anders als die Kachel (ohne Kantenglättung)
-            if (!pn || off(p) > farthest * 0.6) { kn++; kr += px[p * 4]; kg += px[p * 4 + 1]; kb += px[p * 4 + 2]; }
-          }
-        }
-        const cov = on / all;
-        if (!on || cov < 0.12) continue;
-        // Zellen nur aus Kantenglättung bekommen später die Farbe eines Nachbarn.
-        let col = kn ? [Math.round(kr / kn), Math.round(kg / kn), Math.round(kb / kn)] : pn ? null : [Math.round(r / on), Math.round(gg / on), Math.round(bb / on)];
-        if (col && Math.max(col[0], col[1], col[2]) < 70) col = tint; // dunkles Logo sichtbar machen
-        // Weißes Logo auf farbiger Kachel (nach Dots): in der Farbe der App, auf Schwarz.
-        if (col && appTint) {
-          const l = (0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]) / 255, mx = Math.max(col[0], col[1], col[2]);
-          if (l > 0.45 && (mx - Math.min(col[0], col[1], col[2])) / mx < 0.35) col = appTint.map((v) => Math.round((v * 0.72 + 0.28) * 255 * Math.min(1, l * 1.05)));
-        }
-        out.push([cx, cy, col ? col[0] : -1, col ? col[1] : 0, col ? col[2] : 0, Math.min(1, cov)]);
+    return true;
+  }
+  // Auf die sichtbaren Bildpunkte zuschneiden.
+  function dotsTrim(cv, d) {
+    const w = cv.width, h = cv.height;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let p = 0; p < w * h; p++) {
+      const i = p * 4;
+      if (d[i + 3] > 40 && Math.max(d[i], d[i + 1], d[i + 2]) > 50) { const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < x0) return null;
+    const c = dotsCanvas(x1 - x0 + 1, y1 - y0 + 1);
+    c.getContext('2d').drawImage(cv, -x0, -y0);
+    return c;
+  }
+  // Auf ein Raster verkleinern, so dass das Logo etwa T × T Punkte bedeckt (breite etwas
+  // mehr), schrittweise halbiert, damit dünne Linien bleiben. Liefert die Punkte.
+  function dotsCells(cv, T) {
+    const W = Math.round(T * 1.64);
+    const k = Math.min(T * Math.max(1, Math.min(1.25, Math.pow(cv.width / cv.height, 0.27))) / Math.sqrt(cv.width * cv.height), (W - 2) / cv.width, (W - 2) / cv.height);
+    const w = Math.max(1, cv.width * k), h = Math.max(1, cv.height * k);
+    let from = cv;
+    while (from.width > w * 2.2) { const half = dotsCanvas(from.width / 2, from.height / 2); half.getContext('2d').drawImage(from, 0, 0, half.width, half.height); from = half; }
+    const c = dotsCanvas(W, W), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(from, (W - w) / 2, (W - h) / 2, w, h);
+    const d = g.getImageData(0, 0, W, W).data, out = [];
+    let x0 = W, y0 = W, x1 = -1, y1 = -1;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4, a0 = d[i + 3] / 255;
+        if (!a0) continue;
+        let a = Math.max(0, Math.min(1, (a0 - 0.18) / 0.5));
+        a = a * a * (3 - 2 * a);
+        if (a < 0.05) continue;
+        const gain = a / a0, col = [0, 1, 2].map((k2) => Math.min(255, Math.round(d[i + k2] * gain)));
+        if (Math.max(col[0], col[1], col[2]) < 8) continue;
+        out.push([x, y, col[0], col[1], col[2], a]);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
-    // Kantenzellen: Farbe vom Nachbarn mit Kern, sonst weg.
-    const at = {};
-    out.forEach((q) => { at[q[0] + ',' + q[1]] = q; });
-    const NB = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
-    out.forEach((q) => {
-      if (q[2] >= 0) return;
-      for (let k = 0; k < NB.length; k++) {
-        const o = at[(q[0] + NB[k][0]) + ',' + (q[1] + NB[k][1])];
-        if (o && o[2] >= 0) { q[2] = o[2]; q[3] = o[3]; q[4] = o[4]; return; }
-      }
-    });
-    // Einzelne Punkte ohne Nachbarn sind Staub aus Schattierungen im Icon.
-    const res = out.filter((q) => q[2] >= 0 && (at[(q[0] - 1) + ',' + q[1]] || at[(q[0] + 1) + ',' + q[1]] || at[q[0] + ',' + (q[1] - 1)] || at[q[0] + ',' + (q[1] + 1)]));
-    if (res.filter((q) => q[5] >= 0.4).length < Math.max(6, N * N * 0.02)) return null;
-    res.n = N;
-    return res;
+    if (out.length < 6) return null;
+    // Quadratisches Raster um das Logo, mit etwas Rand
+    const N = Math.ceil(Math.max(x1 - x0 + 1, y1 - y0 + 1) * 1.08);
+    const ox = Math.floor((N - (x1 - x0 + 1)) / 2) - x0, oy = Math.floor((N - (y1 - y0 + 1)) / 2) - y0;
+    out.forEach((q) => { q[0] += ox; q[1] += oy; });
+    out.n = N;
+    return out;
+  }
+  function cutLogo(img, fine, base) {
+    const nw = img.naturalWidth || img.width || 256, nh = img.naturalHeight || img.height || 256, k = Math.min(1, 256 / Math.max(nw, nh));
+    const cv = dotsCanvas(nw * k, nh * k), x = cv.getContext('2d'), w = cv.width, h = cv.height, n = w * h;
+    x.drawImage(img, 0, 0, w, h);
+    let pic;
+    try { pic = x.getImageData(0, 0, w, h); } catch (e) { return null; }
+    const d = pic.data;
+    let solid = 0;
+    for (let i = 3; i < n * 4; i += 4) if (d[i] > 128) solid++;
+    const full = solid / n > 0.9, c = full ? dotsPlate(d, w, h) : null;
+    if (full && !(c ? dotsBare(d, w, h, c) : floodBare(d, w, h, base || glowRgb))) return null;
+    // Ein schwarzes Logo ginge auf Schwarz verloren: weiß machen.
+    let dark = 0, lit = 0;
+    for (let i = 0; i < n * 4; i += 4) if (d[i + 3] > 128) { if (Math.max(d[i], d[i + 1], d[i + 2]) < 80) dark++; else lit++; }
+    if (dark > lit * 1.5) {
+      for (let i = 0; i < n * 4; i += 4) if (dotsVivid(d[i], d[i + 1], d[i + 2]) < 0.35 || Math.max(d[i], d[i + 1], d[i + 2]) < 60) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+    }
+    x.putImageData(pic, 0, 0);
+    const t = dotsTrim(cv, d);
+    return t ? dotsCells(t, fine ? 58 : 39) : null;
   }
 
   // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
@@ -814,7 +873,7 @@
           ctx.beginPath();
           groups[k].forEach((c) => {
             const cov = c[5] === undefined ? 1 : c[5];
-            const r = rMax * Math.max(0.35, Math.min(1, Math.sqrt(cov) * 1.05));
+            const r = rMax * 0.87 * Math.sqrt(cov); // nach Dots
             const x = c[0] * pitch + pitch / 2, y = c[1] * pitch + pitch / 2;
             ctx.moveTo(x + r, y);
             ctx.arc(x, y, r, 0, 6.2832);
