@@ -241,6 +241,30 @@ async function pixel(b) {
   const fld = await p.ev(() => window.__launcherTest.field());
   check('Punktfeld nach Dots: Logo und Glimmen ringsum leuchten', fld.on && fld.lit > 20000 && fld.G > 40, fld);
   check('Punktfeld ersetzt das gezeichnete Logo', await p.ev(() => document.body.classList.contains('pixfield') && getComputedStyle(document.getElementById('pix')).visibility === 'hidden'));
+  // Beim Wechsel bleibt das alte Logo, wie es war, bis die Welle es erreicht – auch wenn die
+  // neue App ein anderes Raster hat. Uhr steht: gleiches Bild vorher und direkt nach der Taste.
+  const fieldImg = () => p.ev(() => {
+    const r = window.__launcherTest.field(), cv = document.getElementById('pixfield'), gl = cv.getContext('webgl');
+    const px = new Uint8Array(cv.width * cv.height * 4);
+    gl.readPixels(0, 0, cv.width, cv.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return { G: r.G, w: cv.width, css: cv.getBoundingClientRect().width, px: Array.from(px) };
+  });
+  const sameImg = (x, y) => {
+    if (x.w !== y.w || Math.abs(x.css - y.css) > 0.5) return false;
+    let n = 0; for (let i = 0; i < x.px.length; i++) if (Math.abs(x.px[i] - y.px[i]) > 24) n++;
+    return n / x.px.length < 0.002;
+  };
+  let grids = 0, kept = 0;
+  for (let i = 0; i < 4; i++) {
+    await p.clock.pauseAt(await p.ev(() => Date.now() + 100));
+    const before = await fieldImg();
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(80);
+    const after = await fieldImg();
+    if (before.G !== after.G) { grids++; if (sameImg(before, after)) kept++; }
+    await p.clock.runFor(3000); await p.waitForTimeout(200);
+  }
+  check('Wechsel mit anderem Raster: altes Logo bleibt bis zur Welle', grids > 0 && kept === grids, { grids, kept });
+  await p.key('ArrowLeft', 4); await p.waitForTimeout(300);
   await p.key('ArrowDown'); await p.waitForTimeout(600);
   check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
   const subs = [];
@@ -463,7 +487,7 @@ async function screensaver(b) {
   const bare = qml.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   check('QML: QtQuick 2.4, Klammern ausgeglichen', /^import QtQuick 2\.4$/m.test(qml) && (bare.match(/{/g) || []).length === (bare.match(/}/g) || []).length);
   check('ZIP-Größe: unter 200 Dateien und 5 MB', fsys.readdirSync(dir).length < 200 && fsys.readdirSync(dir).reduce((n, f) => n + fsys.statSync(path.join(dir, f)).size, 0) < 5e6);
-  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\n/)[1];
+  const fsrc = qml.match(/fragmentShader: "([\s\S]*?)"\r?\n/)[1];
   const p = await b.newPage();
   const res = await p.evaluate((src) => {
     const gl = document.createElement('canvas').getContext('webgl');
