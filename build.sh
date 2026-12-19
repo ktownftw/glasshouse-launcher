@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p dist
-rm -f dist/lichtspiel.zip dist/lichtspiel-seide.zip
+rm -f dist/lichtspiel.zip dist/lichtspiel-saver.zip
 zip -X -r dist/lichtspiel.zip index.html style.css launcher.js launcher.json appinfo.json images fonts
-(cd screensaver/lichtspiel-seide && zip -X -r ../../dist/lichtspiel-seide.zip .)
-sha256sum dist/lichtspiel.zip dist/lichtspiel-seide.zip
+(cd screensaver/lichtspiel-seide && zip -X -r ../../dist/lichtspiel-saver.zip .)
+sha256sum dist/lichtspiel.zip dist/lichtspiel-saver.zip

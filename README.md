@@ -88,7 +88,7 @@ verbinden, dann unter **Home Assistant control bar** Geräte hinzufügen.
 ## Bauen & installieren
 
 ```sh
-./build.sh            # erzeugt dist/lichtspiel.zip und dist/lichtspiel-seide.zip
+./build.sh            # erzeugt dist/lichtspiel.zip und dist/lichtspiel-saver.zip
 ```
 
 Im Glasshouse-Dashboard unter **Home → Custom** hochladen oder über den GitHub-Link installieren.
@@ -104,8 +104,15 @@ Glasshouses Regeln gegen Einbrennen: kein fester Mittelpunkt, überwiegend dunke
 einer anderen Stelle, gedimmt bei niedriger Helligkeit, 30 Bilder pro Sekunde in 640 × 360.
 
 Installieren: Im Glasshouse-Dashboard unter **Screensaver → Community screen savers → Install from
-a GitHub link or .zip URL** die Adresse von `lichtspiel-seide.zip` aus dem neuesten Release
-eintragen, dann unter **Screensaver** auswählen.
+a GitHub link or .zip URL** diese Adresse eintragen, dann unter **Screensaver** auswählen:
+
+```
+https://github.com/ktownftw/glasshouse-launcher/releases/download/lichtspiel-saver/lichtspiel-saver.zip
+```
+
+Das ZIP liegt im eigenen Vorabversions-Release `lichtspiel-saver` und wird bei jeder neuen
+Version mit erneuert. Am Versions-Release hängt nur `lichtspiel.zip`, weil Glasshouse bei der
+Installation über den GitHub-Link das erste ZIP des neuesten Releases nimmt.
 
 ## Testen
 

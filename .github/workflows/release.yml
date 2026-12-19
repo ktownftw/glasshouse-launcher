@@ -2,6 +2,9 @@
 # gepusht oder ein Release auf GitHub veröffentlicht wird; ein schon vorhandenes Release
 # bekommt das ZIP angehängt bzw. ersetzt.
 # Installieren am Fernseher: Glasshouse → Home → Community → Install from a GitHub link.
+# Glasshouse nimmt dabei das erste ZIP des neuesten Releases – deshalb hängt am
+# Versions-Release nur lichtspiel.zip. Der Bildschirmschoner liegt im eigenen
+# Vorabversions-Release „lichtspiel-saver“ (zählt nicht als neuestes Release).
 name: Release
 on:
   push:
@@ -14,6 +17,8 @@ concurrency:
   group: release-${{ github.ref }}
 jobs:
   release:
+    # Nur Versionsmarken; das Release „lichtspiel-saver“ startet hier nichts.
+    if: startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +34,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/lichtspiel.zip dist/lichtspiel-seide.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/lichtspiel.zip --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/lichtspiel.zip dist/lichtspiel-seide.zip --title "Lichtspiel $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/lichtspiel.zip --title "Lichtspiel $GITHUB_REF_NAME" --generate-notes
+          fi
+      - name: Bildschirmschoner aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view lichtspiel-saver >/dev/null 2>&1; then
+            gh release upload lichtspiel-saver dist/lichtspiel-saver.zip --clobber
+          else
+            gh release create lichtspiel-saver dist/lichtspiel-saver.zip --prerelease --target "$GITHUB_SHA" --title "Bildschirmschoner Lichtspiel Seide" --notes "Zum Installieren in Glasshouse unter Screensaver → Community screen savers → Install from a GitHub link or .zip URL die Adresse von lichtspiel-saver.zip eintragen."
           fi
