@@ -1,6 +1,6 @@
 {
   "id": "de.unser.glasshouse.launcher",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "type": "web",
   "main": "index.html",
   "title": "Unser Launcher",
