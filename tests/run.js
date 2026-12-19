@@ -237,6 +237,10 @@ async function pixel(b) {
   check('Pixel-Logo sichtbar', await p.ev(() => document.body.classList.contains('pix') && getComputedStyle(document.getElementById('pix')).display === 'block'));
   check('Logo der App gezeichnet', (await lit()) > 2000, await lit());
   check('Karte „Zuletzt geöffnet“ weicht dem Logo', await p.ev(() => document.getElementById('recent').classList.contains('hidden')));
+  await p.waitForTimeout(400);
+  const fld = await p.ev(() => window.__launcherTest.field());
+  check('Punktfeld nach Dots: Logo und Glimmen ringsum leuchten', fld.on && fld.lit > 20000 && fld.G > 40, fld);
+  check('Punktfeld ersetzt das gezeichnete Logo', await p.ev(() => document.body.classList.contains('pixfield') && getComputedStyle(document.getElementById('pix')).visibility === 'hidden'));
   await p.key('ArrowDown'); await p.waitForTimeout(600);
   check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
   const subs = [];
@@ -384,25 +388,30 @@ async function cards(b) {
     return n;
   });
   check('Pixel-Form: Punkte (runde Kanten) bzw. Quadrate', round > shapes * 3, { punkte: round, quadrate: shapes });
-  await dt.clock.runFor(2000); await dt.waitForTimeout(200);
-  check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await dt.ev(() => {
+  check('keine Fehler', !dt.errors.length, dt.errors);
+  await dt.close();
+  // Der gezeichnete Lichtstreif läuft nur ohne Punktfeld (Form „Quadrate“).
+  const sw = await launch(b, { store: { pixShape: 'squares' } });
+  await sw.clock.runFor(1500); await sw.waitForTimeout(300);
+  await sw.clock.runFor(2000); await sw.waitForTimeout(200);
+  check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await sw.ev(() => {
     const sh = document.getElementById('pixshine'), d = sh.getContext('2d').getImageData(0, 0, sh.width, sh.height).data;
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
     return n > 500 && document.getElementById('shinewin').classList.contains('sweep');
   }));
   // Der Streif muss auf dem Grafikchip laufen: Während er läuft, rechnet der Hauptthread keine Stile neu.
   // (Als Masken-Animation kostete er sonst jedes Bild Stil + Zeichnen, mit Schnee doppelt.)
-  const cdp = await dt.context().newCDPSession(dt);
+  const cdp = await sw.context().newCDPSession(sw);
   await cdp.send('Performance.enable');
   const recalcs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'RecalcStyleCount').value;
-  await dt.ev(() => { const s = document.querySelector('#pixbox .sweep'); s.classList.remove('sweep'); void s.offsetWidth; s.classList.add('sweep'); });
-  await dt.waitForTimeout(100);
+  await sw.ev(() => { const s = document.querySelector('#pixbox .sweep'); s.classList.remove('sweep'); void s.offsetWidth; s.classList.add('sweep'); });
+  await sw.waitForTimeout(100);
   const r0 = await recalcs();
-  await dt.waitForTimeout(800);
+  await sw.waitForTimeout(800);
   const sweepRecalcs = (await recalcs()) - r0;
-  check('Lichtstreif läuft ohne Stil-Neuberechnung (Grafikchip)', sweepRecalcs <= 3, { neuberechnungen: sweepRecalcs, schnee: await dt.ev(() => document.body.classList.contains('snow')) });
-  check('keine Fehler', !dt.errors.length, dt.errors);
-  await dt.close();
+  check('Lichtstreif läuft ohne Stil-Neuberechnung (Grafikchip)', sweepRecalcs <= 3, { neuberechnungen: sweepRecalcs, schnee: await sw.ev(() => document.body.classList.contains('snow')) });
+  check('keine Fehler', !sw.errors.length, sw.errors);
+  await sw.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
   check('„wenn es schneit“: bei Wolken kein Schnee', await q.ev(() => !document.body.classList.contains('snow')));
   await q.ev(() => __fireBeat({ weather: { condition: 'snowy', temp: -1, city: 'Musterstadt' } }));

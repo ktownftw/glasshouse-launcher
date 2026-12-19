@@ -210,6 +210,10 @@ body.idle.night #saver { opacity: 0.3; }
 #pixbox { position: absolute; right: calc(var(--side) - 1vh); top: 2.5vh; width: 38vh; height: 38vh; display: none; transition: opacity 800ms ease, transform 600ms cubic-bezier(.2,.7,.2,1); }
 #pixbox canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 body.pix #pixbox { display: block; }
+/* Punktfeld nach Dots: größer als das Feld, damit es ringsum in die Seide verlischt.
+   Lage und Größe setzt das Skript. Solange es läuft, ruht das gezeichnete Logo. */
+#pixbox #pixfield { left: -18%; top: -18%; width: 136%; height: 136%; }
+body.pixfield #pix, body.pixfield #shinewin { visibility: hidden; animation: none; }
 /* Atmen (nach Dots): nur Deckkraft, das erledigt der Grafikchip */
 #pix { animation: pix-breathe 5.5s ease-in-out infinite alternate; }
 @keyframes pix-breathe { from { opacity: 1; } to { opacity: 0.82; } }

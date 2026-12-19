@@ -29,6 +29,9 @@ Bedienung mit Pfeiltasten, Enter und Esc).
   so weit zum Logo, wie er sich von der Kachelfarbe abhebt, so bleiben dünne Linien erhalten.
   Kacheln mit Verlauf werden von den Rändern aus geflutet; Bilder, die die Kachel füllen, bleiben
   Kachel. Ein Logo bedeckt etwa 39 × 39 Punkte (breite Schriftzüge mehr), beim App-Start feiner.
+  Mit runden Punkten ist das Logo Teil eines **Punktfelds wie bei Dots**: Ringsum glimmen Punkte
+  in der App-Farbe und schwellen in langsamen Wellen, ein Wechsel zeichnet das Feld mit einer
+  Welle um, das Feld wiegt sich leicht (WebGL, auf dem Grafikchip).
   Runde Punkte, deren Größe der Form folgt (oder eckige LEDs), weiße Logos in der Farbe der App,
   Aufbau als Welle aus der Richtung des Fokus, langsames Atmen und ein Lichtstreif alle paar
   Sekunden. Beim App-Start laufen Wellenringe vom Logo aus. Kommt der Grafikchip mit den
@@ -134,8 +137,8 @@ aus Silk übernommen.
 Aus [Dots](https://github.com/alharethh/glasshouse-dots), ebenfalls von alharethh (MIT-Lizenz),
 stammen die Ideen für das Pixel-Logo: Punkte, deren Größe der Abdeckung folgt, weiße Logos in
 der App-Farbe, der Aufbau als Welle, Atmen, Lichtstreif und die Wellenringe beim App-Start.
-Das Ausschneiden der Logos aus ihrer Kachel und das Verkleinern auf das Punkt-Raster sind aus
-Dots übernommen (Copyright (c) 2026 alharethh, MIT-Lizenz).
+Das Ausschneiden der Logos aus ihrer Kachel, das Verkleinern auf das Punkt-Raster und der Shader
+des Punktfelds sind aus Dots übernommen (Copyright (c) 2026 alharethh, MIT-Lizenz).
 
 ## Live-Demo
 
