@@ -212,13 +212,20 @@ body.pix #pixbox { display: block; }
 /* Atmen (nach Dots): nur Deckkraft, das erledigt der Grafikchip */
 #pix { animation: pix-breathe 5.5s ease-in-out infinite alternate; }
 @keyframes pix-breathe { from { opacity: 1; } to { opacity: 0.82; } }
-/* Lichtstreif (nach Dots): eine weiße Kopie der Punkte, durch ein wanderndes Fenster sichtbar */
-#pixshine {
-  opacity: 0; -webkit-mask-image: linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
-  -webkit-mask-size: 300% 100%; -webkit-mask-repeat: no-repeat; -webkit-mask-position: 100% 0;
+/* Lichtstreif (nach Dots): eine weiße Kopie der Punkte, durch ein wanderndes Fenster sichtbar.
+   Das Fenster (dreifach breit, fester Verlauf als Maske) wandert per transform nach rechts, die Kopie
+   darin per Gegen-transform zurück, sodass sie stillsteht. Nur transform und opacity: das erledigt der
+   Grafikchip. (Eine wandernde mask-position hieße jedes Bild Stil + Zeichnen im Hauptthread.) */
+#shinewin {
+  position: absolute; left: 0; top: 0; width: 300%; height: 100%; opacity: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
+  transform: translateX(-66.667%);
 }
-#pixshine.sweep { animation: pix-sweep 1.6s ease-in-out; }
-@keyframes pix-sweep { 0% { opacity: 0.55; -webkit-mask-position: 100% 0; } 100% { opacity: 0.55; -webkit-mask-position: 0% 0; } }
+#pixbox #shinewin canvas { width: 33.333%; transform: translateX(200%); }
+#shinewin.sweep { animation: pix-sweep 1.6s ease-in-out; }
+#shinewin.sweep canvas { animation: pix-sweep-hold 1.6s ease-in-out; }
+@keyframes pix-sweep { 0% { opacity: 0.55; transform: translateX(-66.667%); } 100% { opacity: 0.55; transform: translateX(0); } }
+@keyframes pix-sweep-hold { 0% { transform: translateX(200%); } 100% { transform: translateX(0); } }
 body.pix #bento { right: calc(var(--side) + 40vh); }
 body.pix #hero { right: calc(var(--side) + 40vh); }
 body.idle #pixbox { opacity: 0; }
@@ -328,4 +335,4 @@ body.waves.idle #waves { opacity: 0.5; transition: opacity 2s ease; }
 
 /* Grafikchip ausgelastet (Wellen schon in der kleinsten Stufe zu langsam) */
 body.lowpower #pix { animation: none; }
-body.lowpower #pixshine { display: none; }
+body.lowpower #shinewin { display: none; }

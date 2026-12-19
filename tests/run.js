@@ -350,8 +350,19 @@ async function cards(b) {
   check('Lichtstreif: weiße Kopie gezeichnet und Streif läuft', await dt.ev(() => {
     const sh = document.getElementById('pixshine'), d = sh.getContext('2d').getImageData(0, 0, sh.width, sh.height).data;
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
-    return n > 500 && sh.classList.contains('sweep');
+    return n > 500 && document.getElementById('shinewin').classList.contains('sweep');
   }));
+  // Der Streif muss auf dem Grafikchip laufen: Während er läuft, rechnet der Hauptthread keine Stile neu.
+  // (Als Masken-Animation kostete er sonst jedes Bild Stil + Zeichnen, mit Schnee doppelt.)
+  const cdp = await dt.context().newCDPSession(dt);
+  await cdp.send('Performance.enable');
+  const recalcs = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'RecalcStyleCount').value;
+  await dt.ev(() => { const s = document.querySelector('#pixbox .sweep'); s.classList.remove('sweep'); void s.offsetWidth; s.classList.add('sweep'); });
+  await dt.waitForTimeout(100);
+  const r0 = await recalcs();
+  await dt.waitForTimeout(800);
+  const sweepRecalcs = (await recalcs()) - r0;
+  check('Lichtstreif läuft ohne Stil-Neuberechnung (Grafikchip)', sweepRecalcs <= 3, { neuberechnungen: sweepRecalcs, schnee: await dt.ev(() => document.body.classList.contains('snow')) });
   check('keine Fehler', !dt.errors.length, dt.errors);
   await dt.close();
   check('Hintergrund wählbar', (await q.ev(() => document.getElementById('bg').style.backgroundImage)).indexOf('bg-winterwald.jpg') !== -1);
