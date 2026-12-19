@@ -28,7 +28,7 @@
     moreApps: 'end',
     tileSize: 'm',
     pixShape: 'dots',
-    saver: '3',       // Einbrennschutz nach … Minuten ('off', '3', '10')
+    saver: '3',       // Einbrennschutz nach … Minuten ('off' oder '1' … '60')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
     haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
     corner: 'pixel',  // oben rechts: 'pixel' (Pixel-Logo), 'recent' (zuletzt geöffnet) oder 'off'
@@ -1765,6 +1765,7 @@
     html += '<div id="pile" style="background-image:url(&quot;data:image/svg+xml,' + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40" preserveAspectRatio="none"><path fill="#eef4ff" d="' + d + '"/></svg>') + '&quot;)"></div>';
     html += '<canvas id="snowman" width="' + (SNOWMAN[0].length * 10) + '" height="' + (SNOWMAN.length * 10) + '"></canvas>';
+    html += '<canvas id="reindeer" width="' + (REINDEER[0].length * 10) + '" height="' + (REINDEER.length * 10) + '"></canvas>';
     box.innerHTML = html;
     const stars = box.querySelectorAll('.star');
     for (let i = 0; i < stars.length; i++) stars[i].style.backgroundImage = FLAKE_SVG;
@@ -1804,23 +1805,54 @@
     '...WWWWWWWWSS...'
   ];
   const SNOWMAN_COL = { W: '#f4f8ff', S: '#c3d2ea', K: '#1d2330', H: '#4a5670', R: '#e53935', O: '#ff8f1f', B: '#7a4a2a' };
-  let snowmanUp = false, snowmanFrame = 0;
+  // ---- Pixel-Rentier mit rotem Schal: kommt nach dem Schneemann, schaut zu ihm hin.
+  // A Geweih, F Fell, L helles Fell, D Hufe, K Auge und Nase, R Schal, r Schalfalte
+  const REINDEER = [
+    '............A.A..A.A..',
+    '............AAA..AAA..',
+    '.............A....A...',
+    '..............A..A....',
+    '..............FFFF....',
+    '.............FFKFFF...',
+    '.............FFFFFFFFK',
+    '..............FFFFLLL.',
+    '..............FFFF....',
+    '.............RRRRRR...',
+    '............RRRRRRRr..',
+    '.F..FFFFFFFFFRrFFFF...',
+    '.FFFFFFFFFFFFRrFFFF...',
+    '..FFFFFFFFFFFRrFFFF...',
+    '..FFFFFFFFFFFFFFFFF...',
+    '..FLLLLLLLLLLLLLLFF...',
+    '...FF.FF.......FF.FF..',
+    '...FF.FF.......FF.FF..',
+    '...FF.FF.......FF.FF..',
+    '...DD.DD.......DD.DD..'
+  ];
+  const REINDEER_COL = { A: '#7a5232', F: '#a5713f', L: '#e2c09a', D: '#4a3020', K: '#1d2330', R: '#e53935', r: '#b71c1c' };
+  let snowmanUp = false, snowmanFrame = { id: 0 }, reindeerFrame = { id: 0 }, reindeerTimer = null;
 
   function buildSnowman() {
     snowmanUp = true;
-    const cv = $('snowman');
+    snowmanFrame = buildSprite($('snowman'), SNOWMAN, SNOWMAN_COL, snowmanFrame);
+    clearTimeout(reindeerTimer);
+    reindeerTimer = setTimeout(() => { if (snowmanUp) reindeerFrame = buildSprite($('reindeer'), REINDEER, REINDEER_COL, reindeerFrame); }, 2800);
+  }
+
+  // Baut eine Pixel-Figur Reihe für Reihe von unten auf; frame hält die laufende Animation.
+  function buildSprite(cv, map, col, frame) {
     const g = cv.getContext('2d');
-    const rows = SNOWMAN.length, t0 = performance.now(), dur = 2600;
+    const rows = map.length, t0 = performance.now(), dur = 2600;
     let done = 0;
     g.clearRect(0, 0, cv.width, cv.height);
     cv.classList.add('up');
-    cancelAnimationFrame(snowmanFrame);
+    cancelAnimationFrame(frame.id);
     const step = (now) => {
       const upto = Math.min(rows, Math.ceil(rows * (now - t0) / dur));
       for (; done < upto; done++) {
-        const y = rows - 1 - done, line = SNOWMAN[y];
+        const y = rows - 1 - done, line = map[y];
         for (let x = 0; x < line.length; x++) {
-          const c = SNOWMAN_COL[line[x]];
+          const c = col[line[x]];
           if (!c) continue;
           g.fillStyle = c;
           g.fillRect(x * 10, y * 10, 9.2, 9.2);
@@ -1828,15 +1860,18 @@
           g.fillRect(x * 10, y * 10, 9.2, 2);
         }
       }
-      if (done < rows) snowmanFrame = requestAnimationFrame(step);
+      if (done < rows) frame.id = requestAnimationFrame(step);
     };
-    snowmanFrame = requestAnimationFrame(step);
+    frame.id = requestAnimationFrame(step);
+    return frame;
   }
 
   function meltSnowman() {
     snowmanUp = false;
-    cancelAnimationFrame(snowmanFrame);
-    if ($('snowman')) $('snowman').classList.remove('up');
+    cancelAnimationFrame(snowmanFrame.id);
+    cancelAnimationFrame(reindeerFrame.id);
+    clearTimeout(reindeerTimer);
+    ['snowman', 'reindeer'].forEach((n) => { if ($(n)) $(n).classList.remove('up'); });
   }
 
   // Taste 0: Schnee an oder aus, gemerkt bis zur nächsten Änderung im Dashboard.
@@ -2021,6 +2056,7 @@
   }
 
   GH.onHome(() => {
+    endLaunch(true); // Am Fernseher oft das einzige Zeichen, dass die App vorne war
     goalX = null;
     if (chAll) { chAll = false; rebuildChannels(null); }
     rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
@@ -2052,6 +2088,7 @@
     // Alle 5 Sekunden: Wetter und Info-Karten; Home Assistant alle 15 Sekunden.
     GH.onBeat((view) => {
       if (view && !!view.screenOff !== screenOff) { screenOff = !!view.screenOff; snowCheck(); }
+      if (view && view.covered) endLaunch(true);
       if (!view || view.covered || view.screenOff) return;
       lastBeat = view;
       showWeather(view.weather);

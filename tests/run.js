@@ -183,6 +183,17 @@ async function saverNight(b) {
   await p.key('ArrowRight');
   check('erste Taste weckt nur', (await p.ev(() => !document.body.classList.contains('idle'))) && (await p.title()) === before);
   await p.close();
+  const m = await launch(b, { store: { saver: '7' } });
+  await m.clock.runFor(6 * 60000 + 50000);
+  check('Einbrennschutz minutenweise: nach 6:50 noch wach', await m.ev(() => !document.body.classList.contains('idle')));
+  await m.clock.runFor(15000);
+  check('Einbrennschutz minutenweise: nach 7 Minuten', await m.ev(() => document.body.classList.contains('idle')));
+  check('Einbrennschutz im Dashboard von 1 bis 60 Minuten wählbar', (() => {
+    const f = require('fs').readFileSync(require('path').join(__dirname, '..', 'launcher.json'), 'utf8');
+    const o = JSON.parse(f).settings.filter((x) => x.key === 'saver')[0].options.map((x) => x.value);
+    return o[0] === 'off' && [1, 2, 5, 7, 12, 15, 30, 60].every((v) => o.indexOf(String(v)) !== -1);
+  })());
+  await m.close();
   const q = await launch(b);
   check('tagsüber kein Nachtmodus', await q.ev(() => !document.body.classList.contains('night')));
   await q.close();
@@ -275,6 +286,15 @@ async function launching(b) {
   check('Startbild endet, sobald die App den Launcher verdeckt', await p.ev(() => !document.body.classList.contains('launching')));
   await setHidden(false); await p.waitForTimeout(100);
   check('zurück mit Home: Startbild erscheint nicht wieder', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  // Am Fernseher meldet weder die Seite noch Glasshouse das Verdecken zuverlässig;
+  // die Home-Taste ist dann das einzige Signal.
+  p = await launch(b, { luna: 'ok' });
+  await p.key('Enter'); await p.settle();
+  await p.ev(() => __gh.home());
+  check('Home-Taste beendet das Startbild sofort', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
 
@@ -399,10 +419,19 @@ async function cards(b) {
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
     return c.classList.contains('up') && n > 10000;
   }));
+  await r.waitForTimeout(3200);
+  check('daneben ein Rentier mit rotem Schal', await r.ev(() => {
+    const c = document.getElementById('reindeer');
+    if (!c || !c.classList.contains('up')) return false;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0, red = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { n++; if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] < 80) red++; }
+    return n > 10000 && red > 500;
+  }));
   await r.key('1'); await r.key('0');
   check('„1“ und „0“ bleiben Sender 10', (await r.ev(() => document.getElementById('numpad').textContent)) === '10');
   await r.key('Escape'); await r.key('0');
-  check('Taste 0 schaltet wieder aus', await r.ev(() => !document.body.classList.contains('snow') && !document.getElementById('snowman').classList.contains('up')));
+  check('Taste 0 schaltet wieder aus', await r.ev(() => !document.body.classList.contains('snow') && !document.getElementById('snowman').classList.contains('up') && !document.getElementById('reindeer').classList.contains('up')));
   check('keine Fehler', !r.errors.length, r.errors);
   await r.close();
   const z = await launch(b, { store: { snow: 'off', snowForce: 'on' } });

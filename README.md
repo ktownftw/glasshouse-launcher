@@ -38,7 +38,7 @@ Bedienung mit Pfeiltasten, Enter und Esc).
   Läuft als CSS-Animation auf dem Grafikchip und pausiert, solange eine App läuft.
   **Taste 0** schaltet den Schnee an oder aus (gemerkt, bis der Schneemodus im Dashboard
   geändert wird). Ist die Schneedecke nach etwa 2 Minuten voll, baut sich unten rechts
-  ein **Pixel-Schneemann** auf, der ab und zu wackelt.
+  ein **Pixel-Schneemann** auf, der ab und zu wackelt, daneben ein **Rentier mit rotem Schal**.
 - **Bühne:** Name und Details des Elements im Fokus, groß. Der Hintergrund leuchtet
   in der Farbe des App-Icons (bei Lampen in ihrer Lichtfarbe)
 - **Reihen:** Apps als große Icons (Apps ohne Icon als farbige Kachel mit Initialen);
@@ -75,7 +75,7 @@ Akzentfarbe unter Farben, dazu 17 Einstellungen, nach Bildschirmbereich sortiert
   Zuhause (unter den Apps, ganz oben, ganz unten, aus), Zuhause nach Tageszeit sortieren,
   Eingänge, Sender (Tuner, IPTV, aus).
 - **Aussehen:** Hintergrundbild, Farbschein, Schneemodus, Nachtmodus (aus, ab 21, 22, 23 Uhr),
-  Einbrennschutz (aus, nach 3 oder 10 Minuten).
+  Einbrennschutz (aus oder nach 1 bis 60 Minuten).
 
 TV-Favoriten und die eigene App-Reihenfolge werden am Fernseher festgelegt und im Launcher gespeichert.
 
