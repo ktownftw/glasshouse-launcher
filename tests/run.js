@@ -165,6 +165,7 @@ async function senderlogos(b) {
     await q.waitForTimeout(800);
     const f = await q.ev(() => window.__launcherTest.field());
     check(offline ? 'ohne Netz: Nummer statt Logo' : 'Logo von „Das Erste“ geladen und gezeichnet', asked.indexOf('das-erste-de.png') !== -1 && f.on && f.lit > 5000, { asked, lit: f.lit });
+    if (offline) { const c = await q.ev(() => window.__launcherTest.cells()); check('Sendernummer im feinen Raster', c && c.N >= 36, c); }
     check('keine Fehler', !q.errors.length, q.errors);
     await q.close();
   }
@@ -285,6 +286,8 @@ async function perfRun(b, label, store) {
 async function pixel(b) {
   console.log('Pixel-Logo oben rechts');
   const p = await launch(b);
+  // Punkte des gezeigten Logos und ihr Raster; dazu, was auf der versteckten 2D-Leinwand steht.
+  const cells = () => p.ev(() => window.__launcherTest.cells() || { n: 0, N: 0 });
   const lit = () => p.ev(() => {
     const c = document.getElementById('pix'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
@@ -292,7 +295,7 @@ async function pixel(b) {
   });
   await p.waitForTimeout(600);
   check('Pixel-Logo sichtbar', await p.ev(() => document.body.classList.contains('pix') && getComputedStyle(document.getElementById('pix')).display === 'block'));
-  check('Logo der App gezeichnet', (await lit()) > 2000, await lit());
+  check('Logo der App gezeichnet', (await cells()).n > 300, await cells());
   check('Karte „Zuletzt geöffnet“ weicht dem Logo', await p.ev(() => document.getElementById('recent').classList.contains('hidden')));
   await p.waitForTimeout(400);
   const fld = await p.ev(() => window.__launcherTest.field());
@@ -323,7 +326,8 @@ async function pixel(b) {
   check('Wechsel mit anderem Raster: altes Logo bleibt bis zur Welle', grids > 0 && kept === grids, { grids, kept });
   await p.key('ArrowLeft', 4); await p.waitForTimeout(300);
   await p.key('ArrowDown'); await p.waitForTimeout(600);
-  check('Symbol auch bei Zuhause-Geräten', (await lit()) > 500, await lit());
+  check('Symbol auch bei Zuhause-Geräten, im feinen Raster', (await cells()).n > 100 && (await cells()).N >= 36, await cells());
+  check('unter dem Punktfeld bleibt die versteckte Leinwand leer (keine doppelte Arbeit)', (await lit()) === 0, await lit());
   const subs = [];
   for (let r = 0; r < 4; r++) {
     for (let i = 0; i < 6; i++) { subs.push(await p.ev(() => document.getElementById('sub').textContent)); await p.key('ArrowRight'); }
@@ -455,20 +459,17 @@ async function cards(b) {
   await xs.close();
   const sq = await launch(b, { store: { pixShape: 'squares' } });
   await sq.clock.runFor(1500); await sq.waitForTimeout(300);
+  // Quadrate: gezeichnete Leinwand mit scharfen Kanten. Punkte: das Punktfeld (WebGL).
   const shapes = await sq.ev(() => {
     const cv = document.getElementById('pix'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i] < 255) n++;
-    return n;
+    let soft = 0, solid = 0; for (let i = 3; i < d.length; i += 4) { if (d[i] === 255) solid++; else if (d[i]) soft++; }
+    return { soft, solid, feld: document.body.classList.contains('pixfield') };
   });
   await sq.close();
   const dt = await launch(b);
   await dt.clock.runFor(1500); await dt.waitForTimeout(300);
-  const round = await dt.ev(() => {
-    const cv = document.getElementById('pix'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i] < 255) n++;
-    return n;
-  });
-  check('Pixel-Form: Punkte (runde Kanten) bzw. Quadrate', round > shapes * 3, { punkte: round, quadrate: shapes });
+  const round = await dt.ev(() => ({ feld: document.body.classList.contains('pixfield'), lit: window.__launcherTest.field().lit }));
+  check('Pixel-Form: Punkte im Punktfeld bzw. Quadrate scharf gezeichnet', round.feld && round.lit > 5000 && !shapes.feld && shapes.solid > 1000 && shapes.soft === 0, { punkte: round, quadrate: shapes });
   check('keine Fehler', !dt.errors.length, dt.errors);
   await dt.close();
   // Der gezeichnete Lichtstreif läuft nur ohne Punktfeld (Form „Quadrate“).

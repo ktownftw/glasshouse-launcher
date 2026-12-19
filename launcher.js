@@ -287,7 +287,7 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
-  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe(), tvLogo: (t) => tvLogo(t) }; // nur für die Tests
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe(), tvLogo: (t) => tvLogo(t), cells: () => { const c = pixCache[pixKey]; return c ? { n: c.length, N: c.n } : null; } }; // nur für die Tests
   const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
@@ -809,6 +809,7 @@
 
   // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
   function pixSample(h, cb, N, base, fine) {
+    const N0 = N; // ein fest verlangtes Raster bleibt grob
     N = N || (fine ? 44 : PIX_N);
     base = base || glowRgb;
     const c = document.createElement('canvas');
@@ -837,7 +838,30 @@
       res.n = N;
       cb(res);
     };
+    // Symbole und Nummern groß zeichnen und wie die Logos aufs feine Raster bringen
+    // (dotsTrim/dotsCells nach Dots), in der Farbe des Scheins.
+    const fineCells = (draw) => {
+      const S = 256, cv = dotsCanvas(S, S), x = cv.getContext('2d');
+      draw(x, S);
+      let t;
+      try { t = dotsTrim(cv, x.getImageData(0, 0, S, S).data); } catch (e) { return null; }
+      const cells = t && dotsCells(t, fine ? 58 : 39);
+      if (!cells) return null;
+      const tint = lighter(base);
+      cells.forEach((q) => { q[2] = tint[0]; q[3] = tint[1]; q[4] = tint[2]; });
+      return cells;
+    };
     const drawText = () => {
+      if (!N0) {
+        const cells = fineCells((x, S) => {
+          x.fillStyle = '#fff';
+          x.font = '700 ' + (h.pixText.length > 2 ? 104 : h.pixText.length > 1 ? 140 : 180) + 'px sans-serif';
+          x.textAlign = 'center';
+          x.textBaseline = 'middle';
+          x.fillText(h.pixText, S / 2, S / 2);
+        });
+        if (cells) return cb(cells);
+      }
       g.fillStyle = 'rgb(' + (h.pixBg || base).join(',') + ')';
       g.fillRect(0, 0, N, N);
       g.fillStyle = '#fff';
@@ -850,7 +874,12 @@
     if (h.pixText && !h.iconUrl) return drawText();
     const img = loadImg(h.iconUrl);
     img.onload = () => {
-      if (!h.iconUrl) { g.drawImage(img, 2, 2, N - 4, N - 4); return read('glyph'); }
+      if (!h.iconUrl) {
+        const cells = N0 ? null : fineCells((x, S) => x.drawImage(img, 0, 0, S, S));
+        if (cells) return cb(cells);
+        g.drawImage(img, 2, 2, N - 4, N - 4);
+        return read('glyph');
+      }
       const cells = cutLogo(img, fine, base);
       if (cells) return cb(cells);
       g.drawImage(img, 0, 0, N, N);
@@ -894,9 +923,12 @@
       const t0 = performance.now(), dur = t0 - pixLastAt < 350 ? 0 : 480;
       pixLastAt = t0;
       if (dots) fieldShow(cells, N, pitch, !dur);
+      g.clearRect(0, 0, cv.width, cv.height);
+      // Das Punktfeld zeigt das Logo selbst; die versteckte Leinwand bliebe nur Arbeit
+      // (eine halbe Sekunde lang jedes Bild neu gezeichnet) – bei jedem Fokuswechsel.
+      if (document.body.classList.contains('pixfield')) return;
       const shine = Math.max(1, Math.round(pitch / 4));
       let drawn = 0;
-      g.clearRect(0, 0, cv.width, cv.height);
       // Punkte gleicher Farbe in einem Pfad: viel schneller als jeder einzeln.
       const paint = (ctx, from, to) => {
         const groups = {};
