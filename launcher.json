@@ -255,6 +255,19 @@
       "default": true
     },
     {
+      "key": "haGroups",
+      "type": "toggle",
+      "label": {
+        "en": "Rows · Home grouped by kind",
+        "de": "Reihen · Zuhause nach Art gruppieren"
+      },
+      "help": {
+        "en": "Lights, scenes, switches … each as one button; OK lists its devices.",
+        "de": "Lichter, Szenen, Schalter … je als ein Knopf; OK zeigt die Geräte als Liste."
+      },
+      "default": true
+    },
+    {
       "key": "showInputs",
       "type": "toggle",
       "label": {

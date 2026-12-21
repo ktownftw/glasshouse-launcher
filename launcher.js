@@ -31,6 +31,7 @@
     saver: '3',       // Einbrennschutz nach … Minuten ('off' oder '1' … '60')
     night: '22',      // Nachtmodus ab … Uhr bis 6 Uhr ('off', '21', '22', '23')
     haSmart: true,    // Zuhause-Reihe nach Tageszeit sortieren
+    haGroups: true,   // Zuhause-Reihe nach Art gruppieren (klappbar)
     corner: 'pixel',  // oben rechts: 'pixel' (Pixel-Logo), 'recent' (zuletzt geöffnet) oder 'off'
     background: 'own',// Hintergrundbild: 'own' (aus dem Dashboard) oder ein mitgeliefertes
     snow: 'december', // Schnee: 'off', 'december', 'weather' (wenn es draußen schneit), 'on'
@@ -131,6 +132,12 @@
     light: 'light', switch: 'plug', input_boolean: 'power', fan: 'fan', climate: 'climate', water_heater: 'climate',
     cover: 'cover', media_player: 'media', sensor: 'sensor', binary_sensor: 'door', scene: 'scene', script: 'script',
     button: 'button', input_button: 'button', lock: 'lock', camera: 'camera'
+  };
+  // Gruppen der Zuhause-Reihe nach Art (Mehrzahl); Schalter und Hilfsschalter zusammen.
+  const HA_GROUP = {
+    light: 'Lichter', switch: 'Schalter', input_boolean: 'Schalter', fan: 'Ventilatoren', climate: 'Heizung',
+    water_heater: 'Warmwasser', cover: 'Rollläden', media_player: 'Medien', sensor: 'Messwerte', binary_sensor: 'Sensoren',
+    scene: 'Szenen', script: 'Skripte', button: 'Tasten', input_button: 'Tasten', lock: 'Schlösser', camera: 'Kameras'
   };
   const HA_KIND = {
     light: 'Licht', switch: 'Schalter', input_boolean: 'Schalter', fan: 'Ventilator', climate: 'Heizung',
@@ -1398,7 +1405,7 @@
   // Alles laden; neu gebaut wird nur, wenn sich Daten oder Einstellungen geändert haben
   // (z. B. bei jeder Rückkehr zum Startbildschirm sonst unnötig).
   let builtSig = '';
-  const curSig = () => JSON.stringify([settings, data, tvFavs, chAll, appOrder]);
+  const curSig = () => JSON.stringify([settings, data, tvFavs, chAll, appOrder, haOpen]);
   function loadAll(force) {
     loadCatalogue(() => loadChannels(() => loadHa(() => {
       if (force !== true && curSig() === builtSig && rows.length) return;
@@ -1572,11 +1579,13 @@
   }
 
   // Nur die Sender-Reihe neu aufbauen; Fokus auf wantKey, sonst auf dieselbe Stelle.
-  function rebuildChannels(wantKey) {
-    const idx = rows.findIndex((r) => r.id === 'channels');
+  function rebuildChannels(wantKey) { rebuildRow('channels', channelRow, wantKey); }
+  // Eine Reihe neu aufbauen; Fokus auf wantKey, sonst auf dieselbe Stelle.
+  function rebuildRow(id, make, wantKey) {
+    const idx = rows.findIndex((r) => r.id === id);
     if (idx === -1) return;
     const row = rows[idx];
-    const fresh = channelRow();
+    const fresh = make();
     row.el.parentNode.replaceChild(fresh.el, row.el);
     rows[idx] = fresh;
     let c = fresh.items.findIndex((it) => it.key === wantKey);
@@ -1677,15 +1686,124 @@
     const hh = h < 5 ? h + 24 : h;
     return DAYPARTS.findIndex((p) => hh >= p[0] && hh < p[1]);
   }
-  function smartSort(list) {
+  // Was gerade zur Tageszeit passt (Abend-, Nacht-, Morgenszenen).
+  function dayHits(list) {
     const i = settings.haSmart ? daypart() : -1;
-    if (i === -1) return list;
-    const hit = list.filter((e) => DAYPARTS[i][2].test(e.name || e.id));
+    return i === -1 ? [] : list.filter((e) => DAYPARTS[i][2].test(e.name || e.id));
+  }
+  function smartSort(list) {
+    const hit = dayHits(list);
     return hit.concat(list.filter((e) => hit.indexOf(e) === -1));
   }
 
+  // Zuhause nach Art: Was zur Tageszeit passt, steht einzeln vorn; dann je Art eine
+  // Gruppe („Lichter 2 ▸“), eine Art mit nur einem Gerät direkt. OK auf der Gruppe öffnet
+  // ihre Geräte als Liste darunter (haMenu).
+  let haOpen = null;
+  const haGroupOf = (e) => HA_GROUP[e.domain] || 'Weitere';
+  function haGrouping() {
+    const hits = dayHits(data.ha), rest = data.ha.filter((e) => hits.indexOf(e) === -1);
+    const names = [], by = {};
+    rest.forEach((e) => { const k = haGroupOf(e); if (!by[k]) { by[k] = []; names.push(k); } by[k].push(e); });
+    const on = settings.haGroups && names.length >= 2;
+    if (!on || (haOpen && !(by[haOpen] && by[haOpen].length > 1))) haOpen = null;
+    return { on: on, hits: hits, names: names, by: by };
+  }
   function haRow() {
-    return makeRow('ha', 'Zuhause', data.ha.length ? smartSort(data.ha).map(haItem) : [haSetupItem()], true);
+    if (!data.ha.length) return makeRow('ha', 'Zuhause', [haSetupItem()], true);
+    const g = haGrouping();
+    if (!g.on) return makeRow('ha', 'Zuhause', smartSort(data.ha).map(haItem), true);
+    const items = g.hits.map(haItem);
+    g.names.forEach((k) => {
+      if (g.by[k].length === 1) { items.push(haItem(g.by[k][0])); return; }
+      items.push(haGroupItem(k, g.by[k]));
+    });
+    return makeRow('ha', 'Zuhause', items, true);
+  }
+
+  // Die Geräte einer Gruppe als senkrechte Liste unter dem Gruppenknopf (passt sie
+  // darunter nicht mehr hin, darüber). Solange sie offen ist, wählen ▲▼ darin, OK schaltet,
+  // CH +/− stellt ein; ◀▶ oder Zurück schließen sie.
+  let haMenu = null;
+  function openHaMenu(k) {
+    haOpen = k;
+    rebuildRow('ha', haRow, 'ha:grp:' + k);
+    const box = document.createElement('div');
+    box.className = 'hamenu';
+    document.body.appendChild(box);
+    haMenu = { el: box, k: k, i: 0, items: [] };
+    renderHaMenu();
+  }
+  function renderHaMenu() {
+    const g = haGrouping();
+    if (!haMenu || !haOpen || !g.by[haMenu.k]) return closeHaMenu(true);
+    haMenu.items = g.by[haMenu.k].map(haItem);
+    haMenu.el.innerHTML = '';
+    haMenu.items.forEach((it, j) => {
+      it.el.addEventListener('click', () => { haMenuFocus(j); it.open(); });
+      haMenu.el.appendChild(it.el);
+    });
+    placeHaMenu();
+    // Reihe und Knopf gleiten evtl. noch an ihren Platz: danach noch einmal ausrichten.
+    clearTimeout(haMenu.t);
+    haMenu.t = setTimeout(placeHaMenu, 350);
+    haMenuFocus(Math.min(haMenu.i, haMenu.items.length - 1));
+  }
+  function placeHaMenu() {
+    const row = haMenu && rows.find((r) => r.id === 'ha');
+    const grp = row && row.items.find((it) => it.key === 'ha:grp:' + haMenu.k);
+    if (!grp) return;
+    const anchor = grp.el;
+    const r = anchor.getBoundingClientRect(), gap = window.innerHeight * 0.012;
+    let top = r.bottom + gap;
+    const h = haMenu.el.offsetHeight;
+    if (top + h > window.innerHeight * 0.97) top = Math.max(window.innerHeight * 0.03, r.top - h - gap);
+    haMenu.el.style.left = Math.round(r.left) + 'px';
+    haMenu.el.style.top = Math.round(top) + 'px';
+  }
+  function haMenuFocus(i) {
+    haMenu.items.forEach((it, j) => it.el.classList.toggle('focus', j === i));
+    haMenu.i = i;
+    heroKey = '';
+    showHero(haMenu.items[i]);
+  }
+  function closeHaMenu(silent) {
+    if (!haMenu) return;
+    const k = haMenu.k;
+    clearTimeout(haMenu.t);
+    if (haMenu.el.parentNode) haMenu.el.parentNode.removeChild(haMenu.el);
+    haMenu = null;
+    haOpen = null;
+    if (!silent || rows.some((r) => r.id === 'ha')) rebuildRow('ha', haRow, 'ha:grp:' + k);
+  }
+  function haMenuKey(e) {
+    const it = haMenu.items[haMenu.i];
+    switch (e.keyCode) {
+      case 38: if (haMenu.i > 0) haMenuFocus(haMenu.i - 1); break;
+      case 40: if (haMenu.i < haMenu.items.length - 1) haMenuFocus(haMenu.i + 1); break;
+      case 13: if (!e.repeat && it) it.open(); break;
+      case 33: case 34: if (it && it.step) it.step(e.keyCode === 33 ? 1 : -1); break;
+      case 37: case 39: case 461: case 27: case 8: closeHaMenu(); break;
+      default: return;
+    }
+    e.preventDefault();
+  }
+  function haGroupItem(k, list) {
+    const open = haOpen === k, on = list.filter((e) => e.active).length;
+    const ic = HA_ICON[list[0].domain] || 'home';
+    const el = pill('grp' + (open ? ' open' : '') + (on ? ' on' : ''), icon(ic), k, list.length + (open ? ' ▾' : ' ▸'));
+    return {
+      key: 'ha:grp:' + k,
+      el: el,
+      hero: {
+        eyebrow: 'Zuhause · Gruppe',
+        pix: ic,
+        title: k,
+        sub: list.length + ' Geräte' + (on ? ' · ' + on + ' an' : ''),
+        hint: 'OK: Geräte zeigen'
+      },
+      open: () => openHaMenu(k)
+    };
   }
 
   // Eigene Reihenfolge (am Fernseher per langem OK verschoben); neue Apps hinten.
@@ -1782,6 +1900,7 @@
       }
     });
     focus(r, c, true);
+    if (haMenu) renderHaMenu();
   }
 
   // Nur die Zuhause-Reihe neu aufbauen (Zustände ändern sich oft).
@@ -1804,6 +1923,7 @@
       if (focusedEl === row.items[row.col].el) focusedEl = null;
       if (activeRowEl === row.el) activeRowEl = null;
       focus(rowIdx, rows[rowIdx].col, true); // gleicher Schlüssel → Bühne aktualisiert ohne Animation
+      if (haMenu) renderHaMenu();
     });
   }
 
@@ -1936,6 +2056,7 @@
 
   function goIdle() {
     idle = true;
+    closeHaMenu();
     numCancel();
     placeSaver();
     document.body.classList.add('idle');
@@ -2206,6 +2327,7 @@
       e.preventDefault();
       return;
     }
+    if (haMenu) { haMenuKey(e); return; }
     if (moving) {
       // Halten des OK, das das Verschieben gestartet hat, beendet es nicht gleich wieder.
       if (e.keyCode === 13 && (e.repeat || (okHeld && Date.now() - okLast < 400))) { okLast = Date.now(); e.preventDefault(); return; }
@@ -2277,7 +2399,7 @@
   GH.onCovered((isCovered) => {
     covered = isCovered;
     clearInterval(clockTimer);
-    if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
+    if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); closeHaMenu(); }
     endLaunch(true);
     snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten
