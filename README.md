@@ -51,6 +51,9 @@ Bedienung mit Pfeiltasten, Enter und Esc).
 - **Nachtmodus:** Abends bis 6 Uhr gedämpfter Farbschein und dunklerer Hintergrund
 - **Zuhause nach Tageszeit:** Passende Szenen rücken nach vorn – abends TV/Film/Kino,
   nachts Nacht/Schlafen, morgens Morgen/Hell (erkannt am Namen)
+- **Zuhause nach Art:** Lichter, Szenen, Schalter … je als ein klappbarer Knopf („Lichter 2 ▸“).
+  OK klappt die Geräte dahinter auf (eine Gruppe zur Zeit), OK oder Zurück klappt wieder zu.
+  Arten mit nur einem Gerät und was gerade zur Tageszeit passt, stehen direkt in der Reihe.
 
 ## Bedienung
 
@@ -75,7 +78,7 @@ Akzentfarbe unter Farben, dazu 17 Einstellungen, nach Bildschirmbereich sortiert
 - **Oben:** 24-Stunden-Uhr, Wetter, Board aus Home Assistant, Schlagzeilen, Akku der
   Fernbedienung, oben rechts (Pixel-Logo, zuletzt geöffnete App oder nichts).
 - **Reihen:** Größe der App-Kacheln (sehr klein bis groß), Ordner „Weitere Apps“ (Standard: hinter den Apps),
-  Zuhause (unter den Apps, ganz oben, ganz unten, aus), Zuhause nach Tageszeit sortieren,
+  Zuhause (unter den Apps, ganz oben, ganz unten, aus), Zuhause nach Tageszeit sortieren, Zuhause nach Art gruppieren,
   Eingänge, Sender (Tuner, IPTV, aus).
 - **Aussehen:** Hintergrundbild, Farbschein, Schneemodus, Nachtmodus (aus, ab 21, 22, 23 Uhr),
   Einbrennschutz (aus oder nach 1 bis 60 Minuten).

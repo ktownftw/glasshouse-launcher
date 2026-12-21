@@ -99,7 +99,15 @@ async function navigation(b) {
 async function home(b) {
   console.log('Zuhause');
   const p = await launch(b);
-  await p.key('ArrowDown'); await p.key('ArrowLeft', 10); await p.key('ArrowRight'); await p.settle();
+  const haRowText = () => p.ev(() => [...document.querySelectorAll('.row-ha .pl')].map((e) => e.textContent).join('|'));
+  await p.key('ArrowDown'); await p.key('ArrowLeft', 10); await p.settle();
+  check('nach Art gruppiert: Szenen und Lichter zugeklappt, Einzelne direkt', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸|RollladenOffen 100 %') === 0, await haRowText());
+  await p.key('ArrowRight'); await p.settle();
+  check('Gruppe auf der Bühne', (await p.title()) === 'Lichter' && (await p.ev(() => document.getElementById('sub').textContent)) === '2 Geräte · 2 an' && (await p.ev(() => document.getElementById('hint').textContent)) === 'OK: aufklappen',
+    [await p.title(), await p.ev(() => document.getElementById('sub').textContent), await p.ev(() => document.getElementById('hint').textContent)]);
+  await p.key('Enter'); await p.settle();
+  check('OK klappt die Lichter auf, Fokus bleibt auf der Gruppe', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▾|Wohnzimmer60 %|TV-Hintergrund30 %|Rollladen') === 0 && (await p.title()) === 'Lichter', [await haRowText(), await p.title()]);
+  await p.key('ArrowRight'); await p.settle();
   check('Fokus auf Wohnzimmer', (await p.title()) === 'Wohnzimmer', await p.title());
   check('Hinweis CH +/− bei dimmbarem Licht', (await p.ev(() => document.getElementById('hint').textContent)) === 'CH +/− stellt ein');
   await p.key('Enter'); await p.clock.runFor(600);
@@ -109,8 +117,20 @@ async function home(b) {
   for (let i = 0; i < 6; i++) await p.ev(() => window.__gh.beat({ covered: false, info: [] }));
   await p.clock.runFor(500);
   check('keine Neuaufbauten ohne Änderung', (await p.ev(() => window.__mut)) === 0, await p.ev(() => window.__mut));
+  await p.key('Escape'); await p.settle();
+  check('Zurück klappt die Gruppe zu, Fokus auf der Gruppe', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸|Rollladen') === 0 && (await p.title()) === 'Lichter', [await haRowText(), await p.title()]);
+  await p.key('ArrowLeft'); await p.key('Enter'); await p.settle();
+  await p.key('ArrowRight', 3); await p.key('Enter'); await p.settle();
+  check('eine andere Gruppe aufklappen schließt die erste', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▾|Wohnzimmer') === 0, await haRowText());
+  await p.key('ArrowLeft', 3); await p.key('Enter'); await p.settle();
+  check('… und umgekehrt', (await haRowText()).indexOf('Szenen2 ▾|FilmabendAktivieren|Gute NachtAktivieren|Lichter2 ▸|Rollladen') === 0, await haRowText());
+  await p.key('Enter'); await p.settle();
+  check('zweites OK klappt wieder zu', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸') === 0, await haRowText());
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
+  const f = await launch(b, { store: { haGroups: false } });
+  check('Gruppen abschaltbar: alle Geräte einzeln', (await f.ev(() => [...document.querySelectorAll('.row-ha .pl')].map((e) => e.textContent).join('|'))).indexOf('FilmabendAktivieren|Wohnzimmer60 %|TV-Hintergrund30 %') === 0);
+  await f.close();
 }
 
 // Senderlogos des TV-Tuners aus tv-logos; im Test liefert eine Route statt jsDelivr ein Bild.
