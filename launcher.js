@@ -1697,24 +1697,96 @@
   }
 
   // Zuhause nach Art: Was zur Tageszeit passt, steht einzeln vorn; dann je Art eine
-  // klappbare Gruppe („Lichter ▸“), eine Art mit nur einem Gerät direkt. OK auf der Gruppe
-  // klappt ihre Geräte dahinter auf (eine Gruppe zur Zeit), Zurück oder OK klappt zu.
+  // Gruppe („Lichter 2 ▸“), eine Art mit nur einem Gerät direkt. OK auf der Gruppe öffnet
+  // ihre Geräte als Liste darunter (haMenu).
   let haOpen = null;
   const haGroupOf = (e) => HA_GROUP[e.domain] || 'Weitere';
-  function haRow() {
-    if (!data.ha.length) return makeRow('ha', 'Zuhause', [haSetupItem()], true);
+  function haGrouping() {
     const hits = dayHits(data.ha), rest = data.ha.filter((e) => hits.indexOf(e) === -1);
     const names = [], by = {};
     rest.forEach((e) => { const k = haGroupOf(e); if (!by[k]) { by[k] = []; names.push(k); } by[k].push(e); });
-    if (!settings.haGroups || names.length < 2) return makeRow('ha', 'Zuhause', smartSort(data.ha).map(haItem), true);
-    if (haOpen && !(by[haOpen] && by[haOpen].length > 1)) haOpen = null;
-    const items = hits.map(haItem);
-    names.forEach((k) => {
-      if (by[k].length === 1) { items.push(haItem(by[k][0])); return; }
-      items.push(haGroupItem(k, by[k]));
-      if (haOpen === k) by[k].forEach((e) => { const it = haItem(e); it.el.classList.add('ingrp'); items.push(it); });
+    const on = settings.haGroups && names.length >= 2;
+    if (!on || (haOpen && !(by[haOpen] && by[haOpen].length > 1))) haOpen = null;
+    return { on: on, hits: hits, names: names, by: by };
+  }
+  function haRow() {
+    if (!data.ha.length) return makeRow('ha', 'Zuhause', [haSetupItem()], true);
+    const g = haGrouping();
+    if (!g.on) return makeRow('ha', 'Zuhause', smartSort(data.ha).map(haItem), true);
+    const items = g.hits.map(haItem);
+    g.names.forEach((k) => {
+      if (g.by[k].length === 1) { items.push(haItem(g.by[k][0])); return; }
+      items.push(haGroupItem(k, g.by[k]));
     });
     return makeRow('ha', 'Zuhause', items, true);
+  }
+
+  // Die Geräte einer Gruppe als senkrechte Liste unter dem Gruppenknopf (passt sie
+  // darunter nicht mehr hin, darüber). Solange sie offen ist, wählen ▲▼ darin, OK schaltet,
+  // CH +/− stellt ein; ◀▶ oder Zurück schließen sie.
+  let haMenu = null;
+  function openHaMenu(k) {
+    haOpen = k;
+    rebuildRow('ha', haRow, 'ha:grp:' + k);
+    const box = document.createElement('div');
+    box.className = 'hamenu';
+    document.body.appendChild(box);
+    haMenu = { el: box, k: k, i: 0, items: [] };
+    renderHaMenu();
+  }
+  function renderHaMenu() {
+    const g = haGrouping();
+    if (!haMenu || !haOpen || !g.by[haMenu.k]) return closeHaMenu(true);
+    haMenu.items = g.by[haMenu.k].map(haItem);
+    haMenu.el.innerHTML = '';
+    haMenu.items.forEach((it, j) => {
+      it.el.addEventListener('click', () => { haMenuFocus(j); it.open(); });
+      haMenu.el.appendChild(it.el);
+    });
+    placeHaMenu();
+    // Reihe und Knopf gleiten evtl. noch an ihren Platz: danach noch einmal ausrichten.
+    clearTimeout(haMenu.t);
+    haMenu.t = setTimeout(placeHaMenu, 350);
+    haMenuFocus(Math.min(haMenu.i, haMenu.items.length - 1));
+  }
+  function placeHaMenu() {
+    const row = haMenu && rows.find((r) => r.id === 'ha');
+    const grp = row && row.items.find((it) => it.key === 'ha:grp:' + haMenu.k);
+    if (!grp) return;
+    const anchor = grp.el;
+    const r = anchor.getBoundingClientRect(), gap = window.innerHeight * 0.012;
+    let top = r.bottom + gap;
+    const h = haMenu.el.offsetHeight;
+    if (top + h > window.innerHeight * 0.97) top = Math.max(window.innerHeight * 0.03, r.top - h - gap);
+    haMenu.el.style.left = Math.round(r.left) + 'px';
+    haMenu.el.style.top = Math.round(top) + 'px';
+  }
+  function haMenuFocus(i) {
+    haMenu.items.forEach((it, j) => it.el.classList.toggle('focus', j === i));
+    haMenu.i = i;
+    heroKey = '';
+    showHero(haMenu.items[i]);
+  }
+  function closeHaMenu(silent) {
+    if (!haMenu) return;
+    const k = haMenu.k;
+    clearTimeout(haMenu.t);
+    if (haMenu.el.parentNode) haMenu.el.parentNode.removeChild(haMenu.el);
+    haMenu = null;
+    haOpen = null;
+    if (!silent || rows.some((r) => r.id === 'ha')) rebuildRow('ha', haRow, 'ha:grp:' + k);
+  }
+  function haMenuKey(e) {
+    const it = haMenu.items[haMenu.i];
+    switch (e.keyCode) {
+      case 38: if (haMenu.i > 0) haMenuFocus(haMenu.i - 1); break;
+      case 40: if (haMenu.i < haMenu.items.length - 1) haMenuFocus(haMenu.i + 1); break;
+      case 13: if (!e.repeat && it) it.open(); break;
+      case 33: case 34: if (it && it.step) it.step(e.keyCode === 33 ? 1 : -1); break;
+      case 37: case 39: case 461: case 27: case 8: closeHaMenu(); break;
+      default: return;
+    }
+    e.preventDefault();
   }
   function haGroupItem(k, list) {
     const open = haOpen === k, on = list.filter((e) => e.active).length;
@@ -1728,9 +1800,9 @@
         pix: ic,
         title: k,
         sub: list.length + ' Geräte' + (on ? ' · ' + on + ' an' : ''),
-        hint: open ? 'OK: zuklappen' : 'OK: aufklappen'
+        hint: 'OK: Geräte zeigen'
       },
-      open: () => { haOpen = open ? null : k; rebuildRow('ha', haRow, 'ha:grp:' + k); }
+      open: () => openHaMenu(k)
     };
   }
 
@@ -1828,6 +1900,7 @@
       }
     });
     focus(r, c, true);
+    if (haMenu) renderHaMenu();
   }
 
   // Nur die Zuhause-Reihe neu aufbauen (Zustände ändern sich oft).
@@ -1850,6 +1923,7 @@
       if (focusedEl === row.items[row.col].el) focusedEl = null;
       if (activeRowEl === row.el) activeRowEl = null;
       focus(rowIdx, rows[rowIdx].col, true); // gleicher Schlüssel → Bühne aktualisiert ohne Animation
+      if (haMenu) renderHaMenu();
     });
   }
 
@@ -1948,8 +2022,6 @@
   function back() {
     goalX = null;
     const row = rows[rowIdx];
-    // In der Zuhause-Reihe klappt Zurück zuerst die offene Gruppe zu.
-    if (row && row.id === 'ha' && haOpen) { const k = haOpen; haOpen = null; return rebuildRow('ha', haRow, 'ha:grp:' + k); }
     if (row && row.col > 0) focus(rowIdx, 0);
     else if (rowIdx !== appsIndex()) focus(appsIndex(), rows[appsIndex()].col);
   }
@@ -1984,6 +2056,7 @@
 
   function goIdle() {
     idle = true;
+    closeHaMenu();
     numCancel();
     placeSaver();
     document.body.classList.add('idle');
@@ -2254,6 +2327,7 @@
       e.preventDefault();
       return;
     }
+    if (haMenu) { haMenuKey(e); return; }
     if (moving) {
       // Halten des OK, das das Verschieben gestartet hat, beendet es nicht gleich wieder.
       if (e.keyCode === 13 && (e.repeat || (okHeld && Date.now() - okLast < 400))) { okLast = Date.now(); e.preventDefault(); return; }
@@ -2325,7 +2399,7 @@
   GH.onCovered((isCovered) => {
     covered = isCovered;
     clearInterval(clockTimer);
-    if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); }
+    if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); closeHaMenu(); }
     endLaunch(true);
     snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten

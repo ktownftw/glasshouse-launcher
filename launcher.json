@@ -262,8 +262,8 @@
         "de": "Reihen · Zuhause nach Art gruppieren"
       },
       "help": {
-        "en": "Lights, scenes, switches … each as one button; OK expands its devices.",
-        "de": "Lichter, Szenen, Schalter … je als ein Knopf; OK klappt die Geräte auf."
+        "en": "Lights, scenes, switches … each as one button; OK lists its devices.",
+        "de": "Lichter, Szenen, Schalter … je als ein Knopf; OK zeigt die Geräte als Liste."
       },
       "default": true
     },

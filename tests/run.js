@@ -103,29 +103,39 @@ async function home(b) {
   await p.key('ArrowDown'); await p.key('ArrowLeft', 10); await p.settle();
   check('nach Art gruppiert: Szenen und Lichter zugeklappt, Einzelne direkt', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸|RollladenOffen 100 %') === 0, await haRowText());
   await p.key('ArrowRight'); await p.settle();
-  check('Gruppe auf der Bühne', (await p.title()) === 'Lichter' && (await p.ev(() => document.getElementById('sub').textContent)) === '2 Geräte · 2 an' && (await p.ev(() => document.getElementById('hint').textContent)) === 'OK: aufklappen',
-    [await p.title(), await p.ev(() => document.getElementById('sub').textContent), await p.ev(() => document.getElementById('hint').textContent)]);
+  const hint = () => p.ev(() => document.getElementById('hint').textContent);
+  const menuText = () => p.ev(() => { const m = document.querySelector('.hamenu'); return m ? [...m.querySelectorAll('.pl')].map((e) => e.textContent).join('|') : null; });
+  check('Gruppe auf der Bühne', (await p.title()) === 'Lichter' && (await p.ev(() => document.getElementById('sub').textContent)) === '2 Geräte · 2 an' && (await hint()) === 'OK: Geräte zeigen',
+    [await p.title(), await p.ev(() => document.getElementById('sub').textContent), await hint()]);
   await p.key('Enter'); await p.settle();
-  check('OK klappt die Lichter auf, Fokus bleibt auf der Gruppe', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▾|Wohnzimmer60 %|TV-Hintergrund30 %|Rollladen') === 0 && (await p.title()) === 'Lichter', [await haRowText(), await p.title()]);
-  await p.key('ArrowRight'); await p.settle();
+  check('OK öffnet die Lichter als Liste', (await menuText()) === 'Wohnzimmer60 %|TV-Hintergrund30 %', await menuText());
+  check('Reihe bleibt, Gruppe zeigt ▾', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▾|RollladenOffen 100 %') === 0, await haRowText());
+  const place = () => p.ev(() => {
+    const m = document.querySelector('.hamenu').getBoundingClientRect(), g = document.querySelector('.row-ha .pl.grp.open').getBoundingClientRect();
+    return [m.top, g.bottom, m.left, g.left].map(Math.round);
+  });
+  const pl = await place();
+  check('Liste direkt unter dem Knopf', pl[0] >= pl[1] && pl[0] - pl[1] < 40 && Math.abs(pl[2] - pl[3]) < 2, pl);
   check('Fokus auf Wohnzimmer', (await p.title()) === 'Wohnzimmer', await p.title());
-  check('Hinweis CH +/− bei dimmbarem Licht', (await p.ev(() => document.getElementById('hint').textContent)) === 'CH +/− stellt ein');
-  await p.key('Enter'); await p.clock.runFor(600);
+  check('Hinweis CH +/− bei dimmbarem Licht', (await hint()) === 'CH +/− stellt ein');
+  await p.key('ArrowDown'); await p.settle();
+  check('▼ wählt in der Liste', (await p.title()) === 'TV-Hintergrund' && (await p.ev(() => document.querySelector('.row.active h2').textContent)) === 'Zuhause', await p.title());
+  await p.key('ArrowDown'); await p.key('ArrowUp'); await p.settle();
+  check('▲ zurück, nicht über das Ende hinaus', (await p.title()) === 'Wohnzimmer', await p.title());
+  await p.key('Enter'); await p.clock.runFor(600); await p.settle();
   check('OK schaltet das Gerät', (await p.ev(() => __opened.join())).indexOf('ha:light.wohnzimmer') !== -1);
+  check('Liste zeigt den neuen Zustand', (await menuText()) === 'WohnzimmerAus|TV-Hintergrund30 %' && (await p.title()) === 'Wohnzimmer', [await menuText(), await p.title()]);
   // Ohne Änderung wird die Reihe bei weiteren Abfragen nicht neu gebaut.
   await p.ev(() => { window.__mut = 0; new MutationObserver((m) => { window.__mut += m.length; }).observe(document.getElementById('rows'), { childList: true, subtree: true }); });
   for (let i = 0; i < 6; i++) await p.ev(() => window.__gh.beat({ covered: false, info: [] }));
   await p.clock.runFor(500);
   check('keine Neuaufbauten ohne Änderung', (await p.ev(() => window.__mut)) === 0, await p.ev(() => window.__mut));
   await p.key('Escape'); await p.settle();
-  check('Zurück klappt die Gruppe zu, Fokus auf der Gruppe', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸|Rollladen') === 0 && (await p.title()) === 'Lichter', [await haRowText(), await p.title()]);
+  check('Zurück schließt die Liste, Fokus auf der Gruppe', (await menuText()) === null && (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸') === 0 && (await p.title()) === 'Lichter', [await menuText(), await haRowText(), await p.title()]);
   await p.key('ArrowLeft'); await p.key('Enter'); await p.settle();
-  await p.key('ArrowRight', 3); await p.key('Enter'); await p.settle();
-  check('eine andere Gruppe aufklappen schließt die erste', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▾|Wohnzimmer') === 0, await haRowText());
-  await p.key('ArrowLeft', 3); await p.key('Enter'); await p.settle();
-  check('… und umgekehrt', (await haRowText()).indexOf('Szenen2 ▾|FilmabendAktivieren|Gute NachtAktivieren|Lichter2 ▸|Rollladen') === 0, await haRowText());
-  await p.key('Enter'); await p.settle();
-  check('zweites OK klappt wieder zu', (await haRowText()).indexOf('Szenen2 ▸|Lichter2 ▸') === 0, await haRowText());
+  check('Szenen als Liste', (await menuText()) === 'FilmabendAktivieren|Gute NachtAktivieren', await menuText());
+  await p.key('ArrowRight'); await p.settle();
+  check('▶ schließt die Liste, Fokus bleibt auf Szenen', (await menuText()) === null && (await p.title()) === 'Szenen', [await menuText(), await p.title()]);
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
   const f = await launch(b, { store: { haGroups: false } });

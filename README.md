@@ -51,8 +51,9 @@ Bedienung mit Pfeiltasten, Enter und Esc).
 - **Nachtmodus:** Abends bis 6 Uhr gedämpfter Farbschein und dunklerer Hintergrund
 - **Zuhause nach Tageszeit:** Passende Szenen rücken nach vorn – abends TV/Film/Kino,
   nachts Nacht/Schlafen, morgens Morgen/Hell (erkannt am Namen)
-- **Zuhause nach Art:** Lichter, Szenen, Schalter … je als ein klappbarer Knopf („Lichter 2 ▸“).
-  OK klappt die Geräte dahinter auf (eine Gruppe zur Zeit), OK oder Zurück klappt wieder zu.
+- **Zuhause nach Art:** Lichter, Szenen, Schalter … je als ein Knopf („Lichter 2 ▸“).
+  OK öffnet die Geräte als Liste darunter: ▲▼ wählt, OK schaltet, CH +/− stellt ein,
+  ◀▶ oder Zurück schließt die Liste.
   Arten mit nur einem Gerät und was gerade zur Tageszeit passt, stehen direkt in der Reihe.
 
 ## Bedienung
