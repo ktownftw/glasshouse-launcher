@@ -179,13 +179,17 @@ async function homeMenu(b) {
   check('offene Gruppe noch einmal anklicken schließt sie', (await p.menus()).length === 0 && (await p.title()) === 'Szenen', [await p.menus(), await p.title()]);
 
   await p.open('Lichter');
-  await p.ev(() => __gh.wheel(1, 'vertical')); await p.settle();
-  check('Rad wählt in der Liste', (await p.title()) === 'Licht 2' && (await p.picked()) === 'Licht 2Aus', [await p.title(), await p.picked()]);
+  // direction ist die Vorliebe aus dem Dashboard (Standard: horizontal), nicht die Drehrichtung.
+  await p.ev(() => __gh.wheel(1, 'horizontal')); await p.settle();
+  check('Rad wählt in der Liste (Radrichtung horizontal)', (await p.title()) === 'Licht 2' && (await p.picked()) === 'Licht 2Aus', [await p.title(), await p.picked()]);
+  if (!(await p.menus()).length) await p.open('Lichter');
+  await p.ev(() => { __gh.wheel(1, 'vertical'); __gh.wheel(-1, 'vertical'); __gh.wheel(-1, 'vertical'); __gh.wheel(1, 'vertical'); }); await p.settle();
+  check('Rad wählt in der Liste (Radrichtung vertikal)', (await p.title()) === 'Licht 2' && (await p.menus()).length === 1, [await p.title(), await p.menus()]);
   const at = await p.ev(() => { const r = document.querySelector('.row-apps .ic').getBoundingClientRect(); return [r.left + 40, r.top + 40]; });
   await p.mouse.move(at[0] + 30, at[1] + 10); await p.mouse.move(at[0], at[1]); await p.settle();
   check('Zeiger über den Reihen lässt die Auswahl der Liste stehen', (await p.title()) === 'Licht 2' && (await p.ev(() => document.querySelector('.row.active').className)).indexOf('row-ha') !== -1, await p.title());
-  await p.ev(() => __gh.wheel(1, 'horizontal')); await p.settle();
-  check('Rad zur Seite schließt die Liste', (await p.menus()).length === 0 && (await p.title()) === 'Lichter', [await p.menus(), await p.title()]);
+  await p.key('ArrowRight'); await p.settle();
+  check('▶ schließt die Liste', (await p.menus()).length === 0 && (await p.title()) === 'Lichter', [await p.menus(), await p.title()]);
 
   // Während die Abfrage läuft, sind die bisherigen Geräte weiter da.
   const whole = await p.row();
@@ -315,6 +319,8 @@ async function reorder(b) {
   await p.key('ArrowRight', 2); await p.key('Enter');
   check('verschoben und gespeichert', (await p.ev(() => (__store.appOrder || []).slice(0, 4).join())) === 'ard,youtube,disney,netflix', await p.ev(() => __store.appOrder));
   check('nichts geöffnet', !(await p.ev(() => __opened.length)));
+  await p.ev(() => document.querySelectorAll('.row-apps .ic')[3].click()); await p.settle();
+  check('Klick auf die verschobene App: Fokus bleibt bei ihr', (await p.title()) === 'Netflix' && await p.ev(() => document.querySelectorAll('.row-apps .ic')[3].classList.contains('focus') && __opened.join() === 'app:netflix'), [await p.title(), await p.ev(() => __opened)]);
   await p.close();
   const q = await launch(b, { store: { appOrder: ['spotify', 'ard'] } });
   await q.key('ArrowLeft', 14); await q.settle();

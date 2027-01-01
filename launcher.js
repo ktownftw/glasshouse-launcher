@@ -1672,7 +1672,7 @@
     strip.appendChild(track);
     el.appendChild(strip);
     const row = { id: id, el: el, strip: strip, track: track, items: items, col: 0, tx: 0 };
-    items.forEach((it, c) => {
+    items.forEach((it) => {
       track.appendChild(it.el);
       // Nur echte Zeigerbewegung zählt: Rutscht der Inhalt beim Blättern unter dem
       // stehenden Zeiger weg, meldet der Browser ebenfalls „mouseover“.
@@ -1684,7 +1684,9 @@
         // Ein Klick in die Reihen schließt die offene Geräteliste; auf ihrem eigenen Knopf nur das.
         const own = haMenu && it.key === 'ha:grp:' + haMenu.k;
         closeHaMenu();
-        focus(rows.findIndex((r) => r.id === row.id), c, false); // Schließen baut die Zuhause-Reihe neu
+        // Über den Schlüssel suchen: Schließen baut die Zuhause-Reihe neu, Verschieben ordnet die Apps um.
+        const r = rows.findIndex((x) => x.id === row.id), c = r === -1 ? -1 : rows[r].items.findIndex((x) => x.key === it.key);
+        if (c !== -1) focus(r, c, false);
         if (!own) it.open();
       });
     });
@@ -2441,7 +2443,7 @@
   if (GH.onWheel) {
     GH.onWheel((step, direction) => {
       if (activity()) return;
-      if (haMenu) return direction === 'vertical' ? haMenuStep(step) : closeHaMenu();
+      if (haMenu) return haMenuStep(step); // direction ist nur die Vorliebe für die Reihen
       if (moving) return direction === 'vertical' ? endMove() : moveApp(step > 0 ? 1 : -1);
       if (direction === 'vertical') moveRow(step);
       else moveCol(step);
