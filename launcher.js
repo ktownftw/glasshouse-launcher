@@ -287,7 +287,7 @@
     img.onerror = () => { colourCache[url] = null; cb(null); };
     img.src = url;
   }
-  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img, fine) => cutLogo(img, fine, [120, 160, 255]), field: () => fieldProbe(), tvLogo: (t) => tvLogo(t), cells: () => { const c = pixCache[pixKey]; return c ? { n: c.length, N: c.n } : null; } }; // nur für die Tests
+  window.__launcherTest = { iconColours: (u, cb) => iconColours(u, cb), cutLogo: (img) => cutLogo(img, [120, 160, 255]), field: () => fieldProbe(), tvLogo: (t) => tvLogo(t), cells: () => { const c = pixCache[pixKey]; return c ? { n: c.length, N: c.n } : null; } }; // nur für die Tests
   const iconColour = (url, cb) => iconColours(url, (c) => cb(c ? c[0] : null));
 
   // Sättigung hoch, Helligkeit in die Mitte: so leuchtet jede Farbe gleich stark.
@@ -609,7 +609,7 @@
     gs.fillRect(0, 0, sh.width, sh.height);
     gs.globalCompositeOperation = 'source-over';
   }
-  // Lichtstreif: alle 11 s einmal über das Logo; beim Laden öfter.
+  // Lichtstreif: alle 11 s einmal über das Logo.
   function pixSweepSoon(ms) {
     clearTimeout(sweepTimer);
     sweepTimer = setTimeout(() => {
@@ -620,7 +620,7 @@
         void sh.offsetWidth; // Animation neu starten
         sh.classList.add('sweep');
       }
-      pixSweepSoon(launching ? 2600 : 11000);
+      pixSweepSoon(11000);
     }, ms);
   }
 
@@ -785,7 +785,7 @@
     out.n = N;
     return out;
   }
-  function cutLogo(img, fine, base) {
+  function cutLogo(img, base) {
     const nw = img.naturalWidth || img.width || 256, nh = img.naturalHeight || img.height || 256, k = Math.min(1, 256 / Math.max(nw, nh));
     const cv = dotsCanvas(nw * k, nh * k), x = cv.getContext('2d'), w = cv.width, h = cv.height, n = w * h;
     x.drawImage(img, 0, 0, w, h);
@@ -804,13 +804,13 @@
     }
     x.putImageData(pic, 0, 0);
     const t = dotsTrim(cv, d);
-    return t ? dotsCells(t, fine ? 58 : 39) : null;
+    return t ? dotsCells(t, 39) : null;
   }
 
   // Liefert die Pixel als [[x, y, r, g, b], …] oder null.
-  function pixSample(h, cb, N, base, fine) {
+  function pixSample(h, cb, N, base) {
     const N0 = N; // ein fest verlangtes Raster bleibt grob
-    N = N || (fine ? 44 : PIX_N);
+    N = N || PIX_N;
     base = base || glowRgb;
     const c = document.createElement('canvas');
     c.width = c.height = N;
@@ -845,7 +845,7 @@
       draw(x, S);
       let t;
       try { t = dotsTrim(cv, x.getImageData(0, 0, S, S).data); } catch (e) { return null; }
-      const cells = t && dotsCells(t, fine ? 58 : 39);
+      const cells = t && dotsCells(t, 39);
       if (!cells) return null;
       const tint = lighter(base);
       cells.forEach((q) => { q[2] = tint[0]; q[3] = tint[1]; q[4] = tint[2]; });
@@ -880,7 +880,7 @@
         g.drawImage(img, 2, 2, N - 4, N - 4);
         return read('glyph');
       }
-      const cells = cutLogo(img, fine, base);
+      const cells = cutLogo(img, base);
       if (cells) return cb(cells);
       g.drawImage(img, 0, 0, N, N);
       read('tile');
@@ -890,10 +890,9 @@
     img.src = h.iconUrl || pixGlyph(h.pix || 'apps');
   }
 
-  function showPixel(item, force) {
-    if (!item || (!pixOn() && !force)) return;
-    const fine = !!launching;
-    const key = item.key + '|' + glowRgb.join(',') + (fine ? '|f' : '');
+  function showPixel(item) {
+    if (!item || !pixOn()) return;
+    const key = item.key + '|' + glowRgb.join(',');
     if (key === pixKey) return;
     pixKey = key;
     const cached = pixCache[key];
@@ -909,8 +908,8 @@
       const ox = pixFrom < 0 ? -2 : pixFrom > 0 ? N + 2 : N / 2, oy = pixFrom ? N * 0.75 : N + 2;
       cells.sort((p, q) => ((p[0] - ox) * (p[0] - ox) + (p[1] - oy) * (p[1] - oy)) - ((q[0] - ox) * (q[0] - ox) + (q[1] - oy) * (q[1] - oy)));
       // Ganzzahlige Pixel in hoher Auflösung, damit die Kanten scharf bleiben.
-      // So groß wie angezeigt (38vh), beim App-Start anderthalbmal so groß.
-      const res = PIX_RES * (fine ? 1.5 : 1) * Math.max(1, window.innerHeight / 1080);
+      // So groß wie angezeigt (38vh).
+      const res = PIX_RES * Math.max(1, window.innerHeight / 1080);
       const pitch = Math.max(4, Math.round(res / N)), size = N * pitch;
       const sh = $('pixshine'), gs = sh.getContext('2d');
       if (cv.width !== size) { cv.width = size; cv.height = size; sh.width = size; sh.height = size; }
@@ -973,7 +972,7 @@
     pixSample(item.hero, (cells) => {
       pixStore(key, cells);
       if (pixKey === key) use(cells && pixCopy(cells));
-    }, 0, null, fine);
+    }, 0, null);
   }
   // Abgetastete Logos: Laden, Dekodieren und Auslesen nur einmal pro Element und Farbe.
   const pixCache = {}, pixOrder = [];
@@ -1023,7 +1022,7 @@
   const FIELD_PAD = 0.18; // Rand des Felds rund ums Logo, je Seite (Anteil der Logo-Breite)
   // Zwei Raster: das der neuen App und das der vorigen, bis die Welle darüber gelaufen ist.
   const F = { gl: null, U: {}, tex: [null, null], grid: [], cur: 0, old: false, failed: false, running: false,
-    waveAt: -99, o: [0.5, 1.15], C: [[1, 1, 1], [1, 1, 1]], D: [[1, 1, 1], [1, 1, 1]], load: 0, odd: 0, last: 0, px: 1 };
+    waveAt: -99, o: [0.5, 1.15], C: [[1, 1, 1], [1, 1, 1]], D: [[1, 1, 1], [1, 1, 1]], odd: 0, px: 1 };
   const fieldOn = () => settings.pixShape !== 'squares' && !F.failed && (F.gl || fieldSetup());
 
   function fieldSetup() {
@@ -1043,7 +1042,7 @@
       gl.linkProgram(P);
       if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P));
       gl.useProgram(P);
-      ['A', 'B', 'G', 'N', 'P', 'side', 't', 'w', 'load', 'px', 'o', 'C0', 'C1', 'D0', 'D1'].forEach((k) => { F.U[k] = gl.getUniformLocation(P, k); });
+      ['A', 'B', 'G', 'N', 'P', 'side', 't', 'w', 'px', 'o', 'C0', 'C1', 'D0', 'D1'].forEach((k) => { F.U[k] = gl.getUniformLocation(P, k); });
       gl.uniform1i(F.U.A, 0);
       gl.uniform1i(F.U.B, 1);
       F.grid = [0, 1].map(() => ({ G: 0, N: 1, pad: 0, pts: 0, buf: gl.createBuffer() }));
@@ -1075,7 +1074,7 @@
     const gl = F.gl, pad = Math.round(N * FIELD_PAD), G = N + 2 * pad;
     // Die Leinwand bleibt gleich groß; jedes Raster rechnet seine Punkte selbst auf sie um.
     // So zeigt das alte Raster das alte Logo unverändert, bis die Welle es erreicht.
-    const cv = $('pixfield'), size = Math.round(PIX_RES * (launching ? 1.5 : 1) * Math.max(1, window.innerHeight / 1080) * (1 + 2 * FIELD_PAD));
+    const cv = $('pixfield'), size = Math.round(PIX_RES * Math.max(1, window.innerHeight / 1080) * (1 + 2 * FIELD_PAD));
     if (cv.width !== size) { cv.width = size; cv.height = size; }
     F.old = F.grid[F.cur].pts > 0 && !instant;
     F.cur = 1 - F.cur;
@@ -1111,8 +1110,6 @@
 
   function fieldDraw(now) {
     const gl = F.gl, cv = $('pixfield'), U = F.U;
-    F.load = toward(F.load, launching ? 1 : 0, 3, Math.min(0.1, (now - (F.last || now)) / 1000));
-    F.last = now;
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1121,7 +1118,6 @@
     const w = Math.min(20, secs() - F.waveAt);
     gl.uniform1f(U.t, now / 1000 % 3600);
     gl.uniform1f(U.w, w);
-    gl.uniform1f(U.load, F.load);
     gl.uniform2fv(U.o, F.o);
     gl.uniform3fv(U.C0, F.C[0]); gl.uniform3fv(U.C1, F.C[1]);
     gl.uniform3fv(U.D0, F.D[0]); gl.uniform3fv(U.D1, F.D[1]);
@@ -1143,7 +1139,7 @@
   // 30 Bilder pro Sekunde reichen; bei schwachem Grafikchip 15. Ruht, wenn nichts zu sehen ist.
   function fieldFrame(now) {
     const b = document.body.classList;
-    if (!b.contains('pixfield') || !(b.contains('pix') || b.contains('launching'))) { F.running = false; return; }
+    if (!b.contains('pixfield') || !b.contains('pix')) { F.running = false; return; }
     requestAnimationFrame(fieldFrame);
     if (covered || document.hidden || b.contains('idle')) return;
     F.odd = (F.odd + 1) % (b.contains('lowpower') ? 4 : 2);
@@ -1193,6 +1189,7 @@
   // Stofffalten, die der Grafikchip in jedem Bild neu berechnet. Das Licht folgt dem
   // Fokus, eine Welle trägt die Farbe der neuen App über den Stoff. Schafft der Chip
   // es nicht, wird das Bild kleiner statt langsamer. Ohne WebGL bleibt alles beim Alten.
+  // „open“ (Abdunkeln beim App-Start) bleibt ungesetzt und damit 0, ebenso „load“ im Punktfeld.
   const SILK_FS = "precision highp float;\nuniform vec2 S;uniform float t,fx,gust,wave,open,rest;uniform mediump vec3 A0,A1,B0,B1;\nvec3 W(vec3 u){float x=fract(u.x*.15915494+.25)-.5,k=abs(x)*2.,m=k*(1.-k);return vec3(1.-2.*k*(k+2.*m),(x<0.?3.8197186:-3.8197186)*m*u.yz);}\nvec3 T(float s){return vec3(t*s,0.,0.);}\nvoid main(){\n  vec2 p=vec2(gl_FragCoord.x,S.y-gl_FragCoord.y)/S.y;        // 1.78 across, 1 down\n  vec3 a=vec3(dot(p,vec2(.95,-.31)),.95,-.31),b=vec3(dot(p,vec2(.465,1.425)),.465,1.425);\n  b+=.3*W(a*2.1+T(.18))+.15*W(a*3.9-b*1.1-T(.14));\n  a+=.24*W(b*1.5+T(.12));\n  b+=.085*W(a*5.1+b*2.3+T(.17));\n  vec3 q=b*4.1+.6*W(a*1.5+T(.09));\n  vec3 h=.46*W(q)+.26*W(q*1.9+a*1.7+1.2*W(a*1.2-T(.1)))+.11*W(q*3.7-a*2.9+T(.15))+.032*W(q*8.3+a*4.6-T(.17));\n  if(gust>.01)h+=gust*.05*W(a*6.5-b*5.-T(3.2));\n  vec3 n=normalize(vec3(-h.yz*.2,1.));\n  vec3 l=normalize(vec3((fx-p.x)*.62,-.7,.62)),v=normalize(l+vec3(0.,0.,1.));\n  mediump float d=max(dot(n,l),0.),s=max(dot(n,v),0.),s2=s*s,s4=s2*s2,s8=s4*s4,s16=s8*s8;\n  mediump float under=max(dot(n,normalize(vec3(-.35,.8,.42))),0.);under*=under;\n  mediump float deep=.3+.7*smoothstep(-.75,.55,h.x);         // down in a fold is darker\n  mediump float I=(.014+.11*d*d*d+.42*s8*s4)*deep,G=.17*s16*s16*s16*deep;\n  vec2 c=(p-vec2(mix(.889,fx,.4),.3))*vec2(.8,1.05);\n  mediump float reach=exp(-dot(c,c)*1.4)*1.22,low=1.-smoothstep(.26,.8,p.y)*(1.-.5*rest);\n  reach*=low*low*(3.-2.*low);\n  reach*=mix(1.,.5,smoothstep(.75,.1,p.x)*smoothstep(.42,.08,p.y));   // softer behind the clock\n  float far=length((p-vec2(fx,.8))*vec2(1.,1.15))+.1*h.x;\n  mediump float k=1.-smoothstep(wave-.3,wave+.02,far);\n  mediump vec3 one=mix(A0,B0,k),two=mix(A1,B1,k);\n  mediump float e=(far-wave+.14)/.13,edge=wave<2.4?exp(-e*e):0.;\n  mediump vec3 col=mix(two,one,smoothstep(.1,.7,s4))*I*(1.+edge*.9)+two*under*under*.36*deep+mix(vec3(1.),one,.62)*G;\n  col*=reach*mix(1.,.34+.05*sin(t*2.6),open);\n  gl_FragColor=vec4(1.-exp(-col*1.55)+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);\n}";
   const PLAIN = [[0.87, 0.91, 0.98], [0.37, 0.45, 0.6]];
   const liftC = (c) => { const m = Math.max(c[0], c[1], c[2], 1); return c.map((v) => Math.min(1, (v / m) * 0.9 + 0.06)); };
@@ -1200,7 +1197,7 @@
   const W = {
     gl: null, U: {}, ready: false, running: false, failed: false,
     sizes: [960, 800, 640], size: 0, seen: 0, slow: 0, last: 0, odd: 0, prev: 0, waveAt: -9, fxEl: null,
-    v: { t: 40 + Math.random() * 600, fx: 1.2, gust: 0, wave: 9, open: 0, rest: 0, from: PLAIN, to: PLAIN }
+    v: { t: 40 + Math.random() * 600, fx: 1.2, gust: 0, wave: 9, rest: 0, from: PLAIN, to: PLAIN }
   };
   const wavesOn = () => settings.background === 'wellen' && !W.failed;
   const secs = () => performance.now() / 1000;
@@ -1227,7 +1224,7 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    ['S', 't', 'fx', 'gust', 'wave', 'open', 'rest', 'A0', 'A1', 'B0', 'B1'].forEach((n) => { W.U[n] = gl.getUniformLocation(P, n); });
+    ['S', 't', 'fx', 'gust', 'wave', 'rest', 'A0', 'A1', 'B0', 'B1'].forEach((n) => { W.U[n] = gl.getUniformLocation(P, n); });
     W.ready = true;
   }
 
@@ -1235,7 +1232,7 @@
     const gl = W.gl, cv = $('waves'), v = W.v, U = W.U;
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(U.S, cv.width, cv.height);
-    ['t', 'fx', 'gust', 'wave', 'open', 'rest'].forEach((n) => gl.uniform1f(U[n], v[n]));
+    ['t', 'fx', 'gust', 'wave', 'rest'].forEach((n) => gl.uniform1f(U[n], v[n]));
     gl.uniform3fv(U.A0, v.from[0]); gl.uniform3fv(U.A1, v.from[1]);
     gl.uniform3fv(U.B0, v.to[0]); gl.uniform3fv(U.B1, v.to[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1252,7 +1249,6 @@
     v.t += dt * (0.82 + v.gust * 0.9);
     v.fx = toward(v.fx, W.fxTo || 1.2, 2.8, dt);
     v.wave = q < 1 ? 0.02 + 2.2 * (1 - Math.pow(1 - q, 1.7)) : 9;
-    v.open = toward(v.open, launching ? 1 : 0, launching ? 7 : 4, dt);
     const rest = document.body.classList.contains('idle') || document.body.classList.contains('night');
     v.rest = toward(v.rest, rest ? 1 : 0, rest ? 1.1 : 4, dt);
   }
@@ -1314,9 +1310,8 @@
 
   // ================================================================ App-Start
   // Nach Silk (github.com/alharethh/glasshouse-silk, MIT): Die App direkt beim
-  // App-Manager des Fernsehers starten, ohne LGs Ladebildschirm. Bis sie da ist,
-  // steht ihr Pixel-Logo groß in der Mitte. Wo der Fernseher das nicht erlaubt,
-  // nach 1,5 s der gewohnte Weg über Glasshouse.
+  // App-Manager des Fernsehers starten, ohne LGs Ladebildschirm und ohne eigene
+  // Animation. Wo der Fernseher das nicht erlaubt, nach 1,5 s über Glasshouse.
 
   let launching = null, launchTimers = [], lunaLine = null;
 
@@ -1327,18 +1322,13 @@
 
   function launchApp(item) {
     const a = item.app;
-    if (launching) return;
-    remember(a);
+    if (launching === a.id) return; // zweites OK, während die App noch startet
+    endLaunch();
     launching = a.id;
-    setText('launchmsg', a.title + ' wird geöffnet …');
-    showPixel(item, true);
-    $('ripples').style.setProperty('--rip', lighter(glowRgb).join(','));
-    pixSweepSoon(900);
-    document.body.classList.add('launching');
-    clearLaunchTimers();
-    const viaGlasshouse = () => GH.open('app', a.id, launchFailed(a));
-    launchTimers.push(setTimeout(endLaunch, 25000));                     // nie ewig warten
-    launchTimers.push(setTimeout(() => { if (launching && !covered && !document.hidden) viaGlasshouse(); }, 13000));
+    remember(a);
+    const viaGlasshouse = () => { if (launching === a.id) GH.open('app', a.id, launchFailed(a)); };
+    launchTimers.push(setTimeout(endLaunch, 25000)); // danach ist ein neuer Versuch möglich
+    launchTimers.push(setTimeout(() => { if (!covered && !document.hidden) viaGlasshouse(); }, 13000));
     lunaLaunch(a.id, viaGlasshouse);
   }
 
@@ -1361,34 +1351,21 @@
 
   const launchFailed = (a) => (err) => {
     if (!err) return;
-    endLaunch();
+    if (launching === a.id) endLaunch();
     toast(a.title + ' ließ sich nicht öffnen' + (err.message ? ': ' + err.message : ''));
   };
 
-  // instant: Die App ist vorne oder war es. Dann ohne Übergänge zurück, sonst
-  // spielt der Rückflug des Logos erst beim Zurückkehren mit Home und sieht aus
-  // wie ein neues Startbild.
-  function endLaunch(instant) {
+  // Die App ist vorne, war es, oder der Start ist gescheitert.
+  function endLaunch() {
     clearLaunchTimers();
-    if (!launching) return;
     launching = null;
-    const b = document.body.classList;
-    if (instant) b.add('instant');
-    b.remove('launching');
-    if (instant) {
-      void document.body.offsetWidth; // Stil jetzt übernehmen, solange Übergänge aus sind
-      requestAnimationFrame(() => requestAnimationFrame(() => b.remove('instant')));
-    }
-    pixKey = '';
-    if (!pixOn()) { ['pix', 'pixshine'].forEach((id) => { const cv = $(id); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }); }
-    else { const it = current(); if (it) showPixel(it); }
   }
 
   // Der Fernseher meldet sofort, wenn eine App vorne ist oder wieder weg –
   // schneller als der Herzschlag von Glasshouse.
   document.addEventListener('visibilitychange', () => {
     snowCheck();
-    endLaunch(true); // verdeckt: die App ist vorne; wieder sichtbar: zurück ohne Startbild
+    endLaunch(); // verdeckt: die App ist vorne; wieder sichtbar: zurück
   });
 
   // ================================================================ Daten
@@ -2419,7 +2396,7 @@
   }
 
   GH.onHome(() => {
-    endLaunch(true); // Am Fernseher oft das einzige Zeichen, dass die App vorne war
+    endLaunch(); // Am Fernseher oft das einzige Zeichen, dass die App vorne war
     goalX = null;
     if (chAll) { chAll = false; rebuildChannels(null); }
     rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
@@ -2432,7 +2409,7 @@
     covered = isCovered;
     clearInterval(clockTimer);
     if (covered) { clearTimeout(idleTimer); numCancel(); if (moving) endMove(); closeHaMenu(); }
-    endLaunch(true);
+    endLaunch();
     snowCheck();
     activity(); // Einbrennschutz beenden bzw. neu starten
     if (!covered) { startClock(); loadAll(); }
@@ -2451,7 +2428,7 @@
     // Alle 5 Sekunden: Wetter und Info-Karten; Home Assistant alle 15 Sekunden.
     GH.onBeat((view) => {
       if (view && !!view.screenOff !== screenOff) { screenOff = !!view.screenOff; snowCheck(); }
-      if (view && view.covered) endLaunch(true);
+      if (view && view.covered) endLaunch();
       if (!view || view.covered || view.screenOff) return;
       lastBeat = view;
       showWeather(view.weather);
