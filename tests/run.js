@@ -143,6 +143,104 @@ async function home(b) {
   await f.close();
 }
 
+// Die offene Geräteliste einer Zuhause-Gruppe: Home, Rad, Zeiger, Abfragen im Hintergrund, Platz.
+async function homeMenu(b) {
+  console.log('Zuhause-Gruppen: offene Liste');
+  const dev = (id, name, value) => ({ id, name, domain: id.split('.')[0], active: false, valueText: value || 'Aus' });
+  const lights = (n) => Array.from({ length: n }, (_, i) => dev('light.l' + (i + 1), 'Licht ' + (i + 1)));
+  const base = [dev('scene.a', 'Szene A'), dev('scene.b', 'Szene B')].concat(lights(3));
+  // Seite mit eigenen Geräten; __list ist austauschbar, __wait hält Antworten zurück.
+  const page = async (list) => {
+    const p = await launch(b);
+    await p.ev((l) => {
+      window.__list = l; window.__wait = null;
+      window.Glasshouse.ha.entities = (cb) => { const go = () => cb(null, JSON.parse(JSON.stringify(window.__list))); if (window.__wait) window.__wait.push(go); else go(); };
+    }, list);
+    p.poll = () => p.ev(() => { for (let i = 0; i < 3; i++) window.__gh.beat({ covered: false, info: [] }); }); // jeder dritte Herzschlag fragt ab
+    p.menus = () => p.ev(() => [...document.querySelectorAll('.hamenu')].map((m) => [...m.querySelectorAll('.pl')].map((e) => e.textContent).join('|')));
+    p.row = () => p.ev(() => [...document.querySelectorAll('.row-ha .pl')].map((e) => e.textContent).join('|'));
+    p.picked = () => p.ev(() => { const e = document.querySelector('.hamenu .pl.focus'); return e && e.textContent; });
+    p.click = (text) => p.ev((x) => [...document.querySelectorAll('.row-ha .pl')].find((e) => e.textContent.indexOf(x) === 0).click(), text);
+    p.open = async (text) => { await p.click(text); await p.clock.runFor(400); await p.settle(); };
+    await p.poll(); await p.settle();
+    return p;
+  };
+  let p = await page(base);
+  await p.open('Lichter');
+  check('Liste offen', (await p.menus()).length === 1, await p.menus());
+  await p.ev(() => __gh.home()); await p.settle();
+  const opened = await p.ev(() => __opened.length);
+  await p.key('Enter'); await p.settle();
+  check('Home schließt die Liste, OK öffnet wieder die App', (await p.menus()).length === 0 && (await p.ev((n) => __opened.slice(n).join(), opened)).indexOf('app:') === 0, [await p.menus(), await p.ev(() => __opened)]);
+
+  await p.open('Lichter'); await p.open('Szenen');
+  check('andere Gruppe anklicken ersetzt die Liste', (await p.menus()).length === 1 && (await p.menus())[0].indexOf('Szene A') === 0, await p.menus());
+  await p.open('Szenen');
+  check('offene Gruppe noch einmal anklicken schließt sie', (await p.menus()).length === 0 && (await p.title()) === 'Szenen', [await p.menus(), await p.title()]);
+
+  await p.open('Lichter');
+  // direction ist die Vorliebe aus dem Dashboard (Standard: horizontal), nicht die Drehrichtung.
+  await p.ev(() => __gh.wheel(1, 'horizontal')); await p.settle();
+  check('Rad wählt in der Liste (Radrichtung horizontal)', (await p.title()) === 'Licht 2' && (await p.picked()) === 'Licht 2Aus', [await p.title(), await p.picked()]);
+  if (!(await p.menus()).length) await p.open('Lichter');
+  await p.ev(() => { __gh.wheel(1, 'vertical'); __gh.wheel(-1, 'vertical'); __gh.wheel(-1, 'vertical'); __gh.wheel(1, 'vertical'); }); await p.settle();
+  check('Rad wählt in der Liste (Radrichtung vertikal)', (await p.title()) === 'Licht 2' && (await p.menus()).length === 1, [await p.title(), await p.menus()]);
+  const at = await p.ev(() => { const r = document.querySelector('.row-apps .ic').getBoundingClientRect(); return [r.left + 40, r.top + 40]; });
+  await p.mouse.move(at[0] + 30, at[1] + 10); await p.mouse.move(at[0], at[1]); await p.settle();
+  check('Zeiger über den Reihen lässt die Auswahl der Liste stehen', (await p.title()) === 'Licht 2' && (await p.ev(() => document.querySelector('.row.active').className)).indexOf('row-ha') !== -1, await p.title());
+  await p.key('ArrowRight'); await p.settle();
+  check('▶ schließt die Liste', (await p.menus()).length === 0 && (await p.title()) === 'Lichter', [await p.menus(), await p.title()]);
+
+  // Während die Abfrage läuft, sind die bisherigen Geräte weiter da.
+  const whole = await p.row();
+  await p.ev(() => { window.__wait = []; }); await p.poll();
+  await p.open('Lichter');
+  check('Öffnen während einer Abfrage zeigt die Geräte', ((await p.menus())[0] || '').indexOf('Licht 1') === 0, await p.menus());
+  await p.key('Escape'); await p.settle();
+  await p.ev(() => { window.__wait.forEach((f) => f()); window.__wait = null; }); await p.settle();
+  check('danach steht die Reihe unverändert', (await p.row()) === whole, [whole, await p.row()]);
+
+  // Ein neuer Wert ändert nur den Text: keine Einblendung, kein Umweg über die Gruppe.
+  await p.open('Lichter'); await p.key('ArrowDown'); await p.key('ArrowDown'); await p.settle();
+  await p.ev(() => {
+    window.__anim = 0; window.__titles = [];
+    const h = document.getElementById('hero'), a = h.animate; h.animate = function () { window.__anim++; return a.apply(h, arguments); };
+    new MutationObserver(() => window.__titles.push(document.getElementById('title').textContent)).observe(document.getElementById('title'), { childList: true, characterData: true, subtree: true });
+    window.__list[4].valueText = '40 %';
+  });
+  await p.poll(); await p.settle();
+  check('neuer Zustand ohne Flackern der Bühne', (await p.picked()) === 'Licht 340 %' && (await p.ev(() => window.__anim === 0 && window.__titles.length === 0)), [await p.picked(), await p.ev(() => [window.__anim, window.__titles])]);
+  // Fällt ein Gerät davor weg, bleibt das gewählte gewählt.
+  await p.ev(() => { window.__list.push({ id: 'light.l4', name: 'Licht 4', domain: 'light', valueText: 'Aus' }); window.__list.splice(2, 1); });
+  await p.poll(); await p.settle();
+  check('Auswahl bleibt auf demselben Gerät', (await p.title()) === 'Licht 3' && (await p.picked()) === 'Licht 340 %', [await p.title(), await p.picked()]);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  p = await page(base.slice(0, 2).concat(lights(20)));
+  await p.open('Lichter');
+  const fits = () => p.ev(() => {
+    const m = document.querySelector('.hamenu').getBoundingClientRect(), f = document.querySelector('.hamenu .pl.focus').getBoundingClientRect();
+    return { ok: m.top >= 0 && m.bottom <= innerHeight && f.top >= m.top && f.bottom <= m.bottom, menu: [m.top, m.bottom], fokus: [f.top, f.bottom] };
+  });
+  check('lange Liste bleibt im Bild', (await fits()).ok, await fits());
+  await p.key('ArrowDown', 19); await p.settle();
+  check('letztes Gerät gewählt und zu sehen', (await p.title()) === 'Licht 20' && (await fits()).ok, [await p.title(), await fits()]);
+  await p.key('ArrowUp', 19); await p.settle();
+  check('wieder oben: erstes Gerät zu sehen', (await p.title()) === 'Licht 1' && (await fits()).ok, [await p.title(), await fits()]);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  const long = 'Ein Messwert mit einem ausgesprochen langen Namen im Wohnzimmer oben links';
+  p = await page(['scene', 'light', 'switch', 'cover', 'climate', 'lock', 'camera', 'fan', 'script', 'sensor']
+    .reduce((l, d) => l.concat([dev(d + '.a', d === 'sensor' ? long : 'A'), dev(d + '.b', 'B')]), []));
+  await p.open('Messwerte');
+  const side = await p.ev(() => { const m = document.querySelector('.hamenu').getBoundingClientRect(); return [m.left, m.right, innerWidth]; });
+  check('breite Liste ganz rechts bleibt im Bild', side[0] >= 0 && side[1] <= side[2], side);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+}
+
 // Senderlogos des TV-Tuners aus tv-logos; im Test liefert eine Route statt jsDelivr ein Bild.
 async function senderlogos(b) {
   console.log('Senderlogos');
@@ -221,6 +319,8 @@ async function reorder(b) {
   await p.key('ArrowRight', 2); await p.key('Enter');
   check('verschoben und gespeichert', (await p.ev(() => (__store.appOrder || []).slice(0, 4).join())) === 'ard,youtube,disney,netflix', await p.ev(() => __store.appOrder));
   check('nichts geöffnet', !(await p.ev(() => __opened.length)));
+  await p.ev(() => document.querySelectorAll('.row-apps .ic')[3].click()); await p.settle();
+  check('Klick auf die verschobene App: Fokus bleibt bei ihr', (await p.title()) === 'Netflix' && await p.ev(() => document.querySelectorAll('.row-apps .ic')[3].classList.contains('focus') && __opened.join() === 'app:netflix'), [await p.title(), await p.ev(() => __opened)]);
   await p.close();
   const q = await launch(b, { store: { appOrder: ['spotify', 'ard'] } });
   await q.key('ArrowLeft', 14); await q.settle();
@@ -352,40 +452,46 @@ async function pixel(b) {
 async function launching(b) {
   console.log('App-Start ohne Ladebildschirm');
   let p = await launch(b, { luna: 'ok' });
+  await p.waitForTimeout(1000);
+  const before = await p.ev(() => JSON.stringify({
+    deckkraft: ['bento', 'hero', 'viewport', 'hint'].map((id) => getComputedStyle(document.getElementById(id)).opacity),
+    logo: getComputedStyle(document.getElementById('pixbox')).transform, raster: document.getElementById('pix').width, extra: 0
+  }));
   await p.key('Enter'); await p.settle();
   check('startet über den App-Manager ohne Ladebildschirm', await p.ev(() => __luna.length === 1 && __luna[0].indexOf('applicationManager/launch') !== -1 && __luna[0].indexOf('"noSplash":true') !== -1 && __luna[0].indexOf('"id":"netflix"') !== -1), await p.ev(() => __luna));
-  await p.waitForTimeout(300);
-  check('Startbild in feinem, scharfem Raster', await p.ev(() => { const w = document.getElementById('pix').width; return w >= 600; }), await p.ev(() => document.getElementById('pix').width));
-  check('Wellenringe beim Start in der App-Farbe', await p.ev(() => getComputedStyle(document.getElementById('ripples')).display === 'block' && document.getElementById('ripples').style.getPropertyValue('--rip') !== ''));
-  check('Pixel-Logo in der Mitte, Rest gedimmt', await p.ev(() => document.body.classList.contains('launching') && document.getElementById('launchmsg').textContent === 'Netflix wird geöffnet …'));
+  // Keine Animation: Der Launcher bleibt beim Öffnen genau so stehen, wie er ist.
+  const look = () => p.ev(() => JSON.stringify({
+    deckkraft: ['bento', 'hero', 'viewport', 'hint'].map((id) => getComputedStyle(document.getElementById(id)).opacity),
+    logo: getComputedStyle(document.getElementById('pixbox')).transform, raster: document.getElementById('pix').width,
+    extra: [document.getElementById('launchmsg'), document.getElementById('ripples')].filter((e) => e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).opacity !== '0').length
+  }));
+  await p.waitForTimeout(1000);
+  const still = '{"deckkraft":["1","1","1","1"],"logo":"none","raster":' + JSON.parse(before).raster + ',"extra":0}';
+  check('App öffnet ohne Startbild, Ringe und Abdunkeln', (await look()) === still && before === still, [before, await look()]);
+  await p.key('Enter'); await p.settle();
+  check('zweites OK startet dieselbe App nicht doppelt', await p.ev(() => __luna.length === 1), await p.ev(() => __luna));
   await p.clock.runFor(2000); await p.waitForTimeout(50);
   check('kein doppelter Start über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') === -1));
-  await p.ev(() => __gh.cov(true));
-  check('Startbild endet, sobald die App vorne ist', await p.ev(() => !document.body.classList.contains('launching')));
-  // Übergänge, die beim Zurückkehren mit Home noch liefen, zeigten das Startbild ein zweites Mal.
-  const backAnims = () => p.ev(() => document.getAnimations().filter((x) => x instanceof CSSTransition && ['pixbox', 'hero', 'bento', 'viewport', 'launchmsg', 'hint'].indexOf(x.effect.target.id) !== -1).length);
-  check('Startbild endet ohne Rückblende (verdeckt)', (await backAnims()) === 0, await backAnims());
+  await p.key('ArrowRight'); await p.key('Enter'); await p.settle();
+  check('eine andere App lässt sich gleich danach öffnen', await p.ev(() => __luna.length === 2 && __luna[1].indexOf('"id":"netflix"') === -1), await p.ev(() => __luna));
   check('keine Fehler', !p.errors.length, p.errors);
   await p.close();
 
-  p = await launch(b, { luna: 'ok' });
-  await p.key('Enter'); await p.settle();
-  const setHidden = (h) => p.ev((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
-  await setHidden(true);
-  check('Startbild endet, sobald die App den Launcher verdeckt', await p.ev(() => !document.body.classList.contains('launching')));
-  await setHidden(false); await p.waitForTimeout(100);
-  check('zurück mit Home: Startbild erscheint nicht wieder', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
-  check('keine Fehler', !p.errors.length, p.errors);
-  await p.close();
-
-  // Am Fernseher meldet weder die Seite noch Glasshouse das Verdecken zuverlässig;
-  // die Home-Taste ist dann das einzige Signal.
-  p = await launch(b, { luna: 'ok' });
-  await p.key('Enter'); await p.settle();
-  await p.ev(() => __gh.home());
-  check('Home-Taste beendet das Startbild sofort', await p.ev(() => !document.body.classList.contains('launching')) && (await backAnims()) === 0, await backAnims());
-  check('keine Fehler', !p.errors.length, p.errors);
-  await p.close();
+  // Jedes Zeichen, dass die App vorne war, gibt denselben Start wieder frei.
+  for (const back of ['cov', 'hidden', 'home']) {
+    p = await launch(b, { luna: 'ok' });
+    await p.key('Enter'); await p.settle();
+    await p.ev((how) => {
+      if (how === 'cov') { __gh.cov(true); __gh.cov(false); }
+      if (how === 'hidden') document.dispatchEvent(new Event('visibilitychange'));
+      if (how === 'home') __gh.home();
+    }, back);
+    await p.settle();
+    await p.key('Enter'); await p.settle();
+    check('nach der Rückkehr (' + back + ') lässt sich die App wieder öffnen', await p.ev(() => __luna.length === 2), await p.ev(() => __luna));
+    check('keine Fehler', !p.errors.length, p.errors);
+    await p.close();
+  }
 
   p = await launch(b, { luna: 'deny' });
   await p.key('Enter'); await p.clock.runFor(200); await p.waitForTimeout(50);
@@ -396,22 +502,23 @@ async function launching(b) {
   await p.key('Enter'); await p.clock.runFor(1600); await p.waitForTimeout(50);
   check('keine Antwort: nach 1,5 s über Glasshouse', await p.ev(() => __opened.indexOf('app:netflix') !== -1));
   await p.clock.runFor(26000); await p.waitForTimeout(50);
-  check('Startbild endet spätestens nach 25 s', await p.ev(() => !document.body.classList.contains('launching')));
+  await p.key('Enter'); await p.settle();
+  check('nach 25 s ohne App ist ein neuer Versuch möglich', await p.ev(() => __luna.length === 2), await p.ev(() => __luna));
   await p.close();
 
   p = await launch(b);
   await p.ev(() => { window.Glasshouse.open = (k, id, cb) => cb(new Error('nicht installiert')); });
   await p.key('Enter'); await p.settle();
-  check('Fehler: Meldung statt Startbild', await p.ev(() => !document.body.classList.contains('launching') && document.getElementById('toast').textContent.indexOf('Netflix ließ sich nicht öffnen') === 0), await p.ev(() => document.getElementById('toast').textContent));
+  check('Fehler: Meldung', await p.ev(() => document.getElementById('toast').textContent.indexOf('Netflix ließ sich nicht öffnen') === 0), await p.ev(() => document.getElementById('toast').textContent));
   check('Logo aus Kachel mit Verlauf ausgeschnitten, in App-Farbe; Foto bleibt Kachel', await p.evaluate(async () => {
     const svg = (body) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">' + body + '</svg>');
     const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
     const grad = await load(svg('<defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f107a3"/></linearGradient></defs><rect width="256" height="256" fill="url(#g)"/><path d="M90 70 L190 128 L90 186 Z" fill="#fff"/>'));
     const photo = await load(svg('<filter id="n"><feTurbulence baseFrequency="0.03" numOctaves="4"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"/></filter><rect width="256" height="256" filter="url(#n)"/>'));
-    const a = __launcherTest.cutLogo(grad, false), f = __launcherTest.cutLogo(grad, true);
+    const a = __launcherTest.cutLogo(grad);
     const white = a && a.filter((c) => c[2] > c[3] + 40 && c[4] > c[3] + 40).length > a.length * 0.9; // lila wie die Kachel
-    const ph = __launcherTest.cutLogo(photo, false);
-    return { a: a && a.n, f: f && f.n, white: !!white, len: a && a.length, photo: ph === null ? null : ph.n, ok: !!(a && white && a.n >= 30 && f && f.n > a.n * 1.3 && ph === null) };
+    const ph = __launcherTest.cutLogo(photo);
+    return { a: a && a.n, white: !!white, len: a && a.length, photo: ph === null ? null : ph.n, ok: !!(a && white && a.n >= 30 && ph === null) };
   }).then((r) => { if (!r.ok) console.log('   ', JSON.stringify(r)); return r.ok; }));
   check('zwei Farben aus einem zweifarbigen Icon', await p.evaluate(() => new Promise((res) => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="32" height="64" fill="#e01020"/><rect x="32" width="32" height="64" fill="#1040e0"/></svg>';
@@ -560,7 +667,7 @@ async function screensaver(b) {
 (async () => {
   const b = await chromium.launch();
   try {
-    const all = [start, navigation, home, senderlogos, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
+    const all = [start, navigation, home, homeMenu, senderlogos, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
     const only = process.env.ONLY;
     for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);
