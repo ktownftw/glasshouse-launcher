@@ -143,6 +143,100 @@ async function home(b) {
   await f.close();
 }
 
+// Die offene Geräteliste einer Zuhause-Gruppe: Home, Rad, Zeiger, Abfragen im Hintergrund, Platz.
+async function homeMenu(b) {
+  console.log('Zuhause-Gruppen: offene Liste');
+  const dev = (id, name, value) => ({ id, name, domain: id.split('.')[0], active: false, valueText: value || 'Aus' });
+  const lights = (n) => Array.from({ length: n }, (_, i) => dev('light.l' + (i + 1), 'Licht ' + (i + 1)));
+  const base = [dev('scene.a', 'Szene A'), dev('scene.b', 'Szene B')].concat(lights(3));
+  // Seite mit eigenen Geräten; __list ist austauschbar, __wait hält Antworten zurück.
+  const page = async (list) => {
+    const p = await launch(b);
+    await p.ev((l) => {
+      window.__list = l; window.__wait = null;
+      window.Glasshouse.ha.entities = (cb) => { const go = () => cb(null, JSON.parse(JSON.stringify(window.__list))); if (window.__wait) window.__wait.push(go); else go(); };
+    }, list);
+    p.poll = () => p.ev(() => { for (let i = 0; i < 3; i++) window.__gh.beat({ covered: false, info: [] }); }); // jeder dritte Herzschlag fragt ab
+    p.menus = () => p.ev(() => [...document.querySelectorAll('.hamenu')].map((m) => [...m.querySelectorAll('.pl')].map((e) => e.textContent).join('|')));
+    p.row = () => p.ev(() => [...document.querySelectorAll('.row-ha .pl')].map((e) => e.textContent).join('|'));
+    p.picked = () => p.ev(() => { const e = document.querySelector('.hamenu .pl.focus'); return e && e.textContent; });
+    p.click = (text) => p.ev((x) => [...document.querySelectorAll('.row-ha .pl')].find((e) => e.textContent.indexOf(x) === 0).click(), text);
+    p.open = async (text) => { await p.click(text); await p.clock.runFor(400); await p.settle(); };
+    await p.poll(); await p.settle();
+    return p;
+  };
+  let p = await page(base);
+  await p.open('Lichter');
+  check('Liste offen', (await p.menus()).length === 1, await p.menus());
+  await p.ev(() => __gh.home()); await p.settle();
+  const opened = await p.ev(() => __opened.length);
+  await p.key('Enter'); await p.settle();
+  check('Home schließt die Liste, OK öffnet wieder die App', (await p.menus()).length === 0 && (await p.ev((n) => __opened.slice(n).join(), opened)).indexOf('app:') === 0, [await p.menus(), await p.ev(() => __opened)]);
+
+  await p.open('Lichter'); await p.open('Szenen');
+  check('andere Gruppe anklicken ersetzt die Liste', (await p.menus()).length === 1 && (await p.menus())[0].indexOf('Szene A') === 0, await p.menus());
+  await p.open('Szenen');
+  check('offene Gruppe noch einmal anklicken schließt sie', (await p.menus()).length === 0 && (await p.title()) === 'Szenen', [await p.menus(), await p.title()]);
+
+  await p.open('Lichter');
+  await p.ev(() => __gh.wheel(1, 'vertical')); await p.settle();
+  check('Rad wählt in der Liste', (await p.title()) === 'Licht 2' && (await p.picked()) === 'Licht 2Aus', [await p.title(), await p.picked()]);
+  const at = await p.ev(() => { const r = document.querySelector('.row-apps .ic').getBoundingClientRect(); return [r.left + 40, r.top + 40]; });
+  await p.mouse.move(at[0] + 30, at[1] + 10); await p.mouse.move(at[0], at[1]); await p.settle();
+  check('Zeiger über den Reihen lässt die Auswahl der Liste stehen', (await p.title()) === 'Licht 2' && (await p.ev(() => document.querySelector('.row.active').className)).indexOf('row-ha') !== -1, await p.title());
+  await p.ev(() => __gh.wheel(1, 'horizontal')); await p.settle();
+  check('Rad zur Seite schließt die Liste', (await p.menus()).length === 0 && (await p.title()) === 'Lichter', [await p.menus(), await p.title()]);
+
+  // Während die Abfrage läuft, sind die bisherigen Geräte weiter da.
+  const whole = await p.row();
+  await p.ev(() => { window.__wait = []; }); await p.poll();
+  await p.open('Lichter');
+  check('Öffnen während einer Abfrage zeigt die Geräte', ((await p.menus())[0] || '').indexOf('Licht 1') === 0, await p.menus());
+  await p.key('Escape'); await p.settle();
+  await p.ev(() => { window.__wait.forEach((f) => f()); window.__wait = null; }); await p.settle();
+  check('danach steht die Reihe unverändert', (await p.row()) === whole, [whole, await p.row()]);
+
+  // Ein neuer Wert ändert nur den Text: keine Einblendung, kein Umweg über die Gruppe.
+  await p.open('Lichter'); await p.key('ArrowDown'); await p.key('ArrowDown'); await p.settle();
+  await p.ev(() => {
+    window.__anim = 0; window.__titles = [];
+    const h = document.getElementById('hero'), a = h.animate; h.animate = function () { window.__anim++; return a.apply(h, arguments); };
+    new MutationObserver(() => window.__titles.push(document.getElementById('title').textContent)).observe(document.getElementById('title'), { childList: true, characterData: true, subtree: true });
+    window.__list[4].valueText = '40 %';
+  });
+  await p.poll(); await p.settle();
+  check('neuer Zustand ohne Flackern der Bühne', (await p.picked()) === 'Licht 340 %' && (await p.ev(() => window.__anim === 0 && window.__titles.length === 0)), [await p.picked(), await p.ev(() => [window.__anim, window.__titles])]);
+  // Fällt ein Gerät davor weg, bleibt das gewählte gewählt.
+  await p.ev(() => { window.__list.push({ id: 'light.l4', name: 'Licht 4', domain: 'light', valueText: 'Aus' }); window.__list.splice(2, 1); });
+  await p.poll(); await p.settle();
+  check('Auswahl bleibt auf demselben Gerät', (await p.title()) === 'Licht 3' && (await p.picked()) === 'Licht 340 %', [await p.title(), await p.picked()]);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  p = await page(base.slice(0, 2).concat(lights(20)));
+  await p.open('Lichter');
+  const fits = () => p.ev(() => {
+    const m = document.querySelector('.hamenu').getBoundingClientRect(), f = document.querySelector('.hamenu .pl.focus').getBoundingClientRect();
+    return { ok: m.top >= 0 && m.bottom <= innerHeight && f.top >= m.top && f.bottom <= m.bottom, menu: [m.top, m.bottom], fokus: [f.top, f.bottom] };
+  });
+  check('lange Liste bleibt im Bild', (await fits()).ok, await fits());
+  await p.key('ArrowDown', 19); await p.settle();
+  check('letztes Gerät gewählt und zu sehen', (await p.title()) === 'Licht 20' && (await fits()).ok, [await p.title(), await fits()]);
+  await p.key('ArrowUp', 19); await p.settle();
+  check('wieder oben: erstes Gerät zu sehen', (await p.title()) === 'Licht 1' && (await fits()).ok, [await p.title(), await fits()]);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+
+  const long = 'Ein Messwert mit einem ausgesprochen langen Namen im Wohnzimmer oben links';
+  p = await page(['scene', 'light', 'switch', 'cover', 'climate', 'lock', 'camera', 'fan', 'script', 'sensor']
+    .reduce((l, d) => l.concat([dev(d + '.a', d === 'sensor' ? long : 'A'), dev(d + '.b', 'B')]), []));
+  await p.open('Messwerte');
+  const side = await p.ev(() => { const m = document.querySelector('.hamenu').getBoundingClientRect(); return [m.left, m.right, innerWidth]; });
+  check('breite Liste ganz rechts bleibt im Bild', side[0] >= 0 && side[1] <= side[2], side);
+  check('keine Fehler', !p.errors.length, p.errors);
+  await p.close();
+}
+
 // Senderlogos des TV-Tuners aus tv-logos; im Test liefert eine Route statt jsDelivr ein Bild.
 async function senderlogos(b) {
   console.log('Senderlogos');
@@ -567,7 +661,7 @@ async function screensaver(b) {
 (async () => {
   const b = await chromium.launch();
   try {
-    const all = [start, navigation, home, senderlogos, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
+    const all = [start, navigation, home, homeMenu, senderlogos, favourites, numbers, reorder, saverNight, pixel, launching, cards, screensaver];
     const only = process.env.ONLY;
     for (const t of all) if (!only || t.name === only) await t(b);
     if (process.argv.indexOf('--perf') !== -1) await perf(b);

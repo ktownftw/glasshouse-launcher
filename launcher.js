@@ -1400,9 +1400,9 @@
 
   // haStatus: 'ok' | 'empty' (nicht verbunden oder keine Geräte) | 'error' | 'old' (Glasshouse zu alt)
   function loadHa(cb) {
-    data.ha = [];
-    if (!haOn()) return cb();
-    if (!GH.ha) { data.haStatus = 'old'; return cb(); }
+    // Bis zur Antwort bleiben die bisherigen Geräte stehen: Die Reihe kann jederzeit neu gebaut werden.
+    if (!haOn()) { data.ha = []; return cb(); }
+    if (!GH.ha) { data.ha = []; data.haStatus = 'old'; return cb(); }
     GH.ha.entities((err, list) => {
       data.ha = !err && list ? list : [];
       data.haStatus = err ? 'error' : (data.ha.length ? 'ok' : 'empty');
@@ -1676,10 +1676,17 @@
       track.appendChild(it.el);
       // Nur echte Zeigerbewegung zählt: Rutscht der Inhalt beim Blättern unter dem
       // stehenden Zeiger weg, meldet der Browser ebenfalls „mouseover“.
-      const hover = () => { if (pointerActive && !moving) { goalX = null; focus(rows.indexOf(row), row.items.indexOf(it), false); } };
+      const hover = () => { if (pointerActive && !moving && !haMenu) { goalX = null; focus(rows.indexOf(row), row.items.indexOf(it), false); } };
       it.el.addEventListener('mouseover', hover);
       it.el.addEventListener('mousemove', hover);
-      it.el.addEventListener('click', () => { if (moving) return endMove(); focus(rows.indexOf(row), row.items.indexOf(it), false); it.open(); });
+      it.el.addEventListener('click', () => {
+        if (moving) return endMove();
+        // Ein Klick in die Reihen schließt die offene Geräteliste; auf ihrem eigenen Knopf nur das.
+        const own = haMenu && it.key === 'ha:grp:' + haMenu.k;
+        closeHaMenu();
+        focus(rows.findIndex((r) => r.id === row.id), c, false); // Schließen baut die Zuhause-Reihe neu
+        if (!own) it.open();
+      });
     });
     return row;
   }
@@ -1735,23 +1742,29 @@
   // CH +/− stellt ein; ◀▶ oder Zurück schließen sie.
   let haMenu = null;
   function openHaMenu(k) {
+    closeHaMenu();
     haOpen = k;
-    rebuildRow('ha', haRow, 'ha:grp:' + k);
     const box = document.createElement('div');
     box.className = 'hamenu';
     document.body.appendChild(box);
     haMenu = { el: box, k: k, i: 0, items: [] };
+    rebuildRow('ha', haRow, 'ha:grp:' + k);
     renderHaMenu();
   }
   function renderHaMenu() {
     const g = haGrouping();
     if (!haMenu || !haOpen || !g.by[haMenu.k]) return closeHaMenu(true);
+    // Auswahl am Gerät festmachen, nicht an der Stelle: Davor kann eines wegfallen.
+    const was = haMenu.items[haMenu.i], at = haMenu.el.scrollTop;
     haMenu.items = g.by[haMenu.k].map(haItem);
+    const same = was ? haMenu.items.findIndex((it) => it.key === was.key) : -1;
+    if (same !== -1) haMenu.i = same;
     haMenu.el.innerHTML = '';
     haMenu.items.forEach((it, j) => {
       it.el.addEventListener('click', () => { haMenuFocus(j); it.open(); });
       haMenu.el.appendChild(it.el);
     });
+    haMenu.el.scrollTop = at;
     placeHaMenu();
     // Reihe und Knopf gleiten evtl. noch an ihren Platz: danach noch einmal ausrichten.
     clearTimeout(haMenu.t);
@@ -1765,16 +1778,23 @@
     const anchor = grp.el;
     const r = anchor.getBoundingClientRect(), gap = window.innerHeight * 0.012;
     let top = r.bottom + gap;
-    const h = haMenu.el.offsetHeight;
-    if (top + h > window.innerHeight * 0.97) top = Math.max(window.innerHeight * 0.03, r.top - h - gap);
-    haMenu.el.style.left = Math.round(r.left) + 'px';
+    const h = haMenu.el.offsetHeight, w = haMenu.el.offsetWidth, edge = window.innerHeight * 0.03;
+    if (top + h > window.innerHeight - edge) top = Math.max(edge, r.top - h - gap);
+    haMenu.el.style.left = Math.round(Math.max(edge, Math.min(r.left, window.innerWidth - w - edge))) + 'px';
     haMenu.el.style.top = Math.round(top) + 'px';
   }
   function haMenuFocus(i) {
     haMenu.items.forEach((it, j) => it.el.classList.toggle('focus', j === i));
     haMenu.i = i;
-    heroKey = '';
+    // Lange Liste: das gewählte Gerät samt Rand in den sichtbaren Teil holen.
+    const box = haMenu.el, el = haMenu.items[i].el, pad = haMenu.items[0].el.offsetTop;
+    if (el.offsetTop - pad < box.scrollTop) box.scrollTop = el.offsetTop - pad;
+    else if (el.offsetTop + el.offsetHeight + pad > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight + pad - box.clientHeight;
     showHero(haMenu.items[i]);
+  }
+  function haMenuStep(step) {
+    const i = Math.max(0, Math.min(haMenu.items.length - 1, haMenu.i + step));
+    if (i !== haMenu.i) haMenuFocus(i);
   }
   function closeHaMenu(silent) {
     if (!haMenu) return;
@@ -1784,12 +1804,13 @@
     haMenu = null;
     haOpen = null;
     if (!silent || rows.some((r) => r.id === 'ha')) rebuildRow('ha', haRow, 'ha:grp:' + k);
+    showHero(current());
   }
   function haMenuKey(e) {
     const it = haMenu.items[haMenu.i];
     switch (e.keyCode) {
-      case 38: if (haMenu.i > 0) haMenuFocus(haMenu.i - 1); break;
-      case 40: if (haMenu.i < haMenu.items.length - 1) haMenuFocus(haMenu.i + 1); break;
+      case 38: haMenuStep(-1); break;
+      case 40: haMenuStep(1); break;
       case 13: if (!e.repeat && it) it.open(); break;
       case 33: case 34: if (it && it.step) it.step(e.keyCode === 33 ? 1 : -1); break;
       case 37: case 39: case 461: case 27: case 8: closeHaMenu(); break;
@@ -1926,7 +1947,8 @@
       const fresh = haRow();
       row.el.parentNode.replaceChild(fresh.el, row.el);
       rows[idx] = fresh;
-      fresh.col = Math.min(row.col, fresh.items.length - 1);
+      const same = fresh.items.findIndex((it) => it.key === row.items[row.col].key);
+      fresh.col = same !== -1 ? same : Math.min(row.col, fresh.items.length - 1);
       fresh.track.style.transform = row.track.style.transform;
       fresh.tx = row.tx;
       if (focusedEl === row.items[row.col].el) focusedEl = null;
@@ -1962,7 +1984,7 @@
     if (tx !== null && tx !== row.tx) { row.tx = tx; row.track.style.transform = 'translateX(' + -tx + 'px)'; }
     if (ty !== null && ty !== rowsTy) { rowsTy = ty; $('rows').style.transform = 'translateY(' + -ty + 'px)'; }
     wavesFocus(el);
-    showHero(row.items[c]);
+    if (!haMenu) showHero(row.items[c]); // sonst zeigt die Bühne das Gerät der offenen Liste
   }
 
   // Das Element im Fokus steht an zweiter Stelle, das vorige bleibt sichtbar.
@@ -2397,6 +2419,7 @@
 
   GH.onHome(() => {
     endLaunch(); // Am Fernseher oft das einzige Zeichen, dass die App vorne war
+    closeHaMenu();
     goalX = null;
     if (chAll) { chAll = false; rebuildChannels(null); }
     rows.forEach((r) => { r.col = 0; r.tx = 0; r.track.style.transform = 'translateX(0px)'; });
@@ -2418,6 +2441,7 @@
   if (GH.onWheel) {
     GH.onWheel((step, direction) => {
       if (activity()) return;
+      if (haMenu) return direction === 'vertical' ? haMenuStep(step) : closeHaMenu();
       if (moving) return direction === 'vertical' ? endMove() : moveApp(step > 0 ? 1 : -1);
       if (direction === 'vertical') moveRow(step);
       else moveCol(step);
